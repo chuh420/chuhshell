@@ -12,8 +12,8 @@ description = "A Wayland desktop shell for Hyprland, niri and sway"
 publish = false
 
 [workspace.dependencies]
-platform = { path = "crates/platform" }
-ui = { path = "crates/ui" }
+platform = { package = "chuhui-platform", path = "../chuhui/crates/platform" }
+ui = { package = "chuhui", path = "../chuhui/crates/ui" }
 services = { path = "crates/services" }
 config = { path = "crates/config" }
 smithay-client-toolkit = { version = "0.21.1", default-features = false, features = ["calloop", "xkbcommon"] }

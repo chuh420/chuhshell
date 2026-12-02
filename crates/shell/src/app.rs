@@ -1623,6 +1623,7 @@ impl App {
                     self.draw_bar(surface, false);
                 }
             }
+            Event::CloseRequested(_) => {}
             Event::Pointer(event) => self.pointer(event),
             Event::Key(event) => self.key(event),
             Event::KeyboardFocus(focus) => {
