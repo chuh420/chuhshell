@@ -68,6 +68,23 @@ fn panel_data() -> PanelData {
             can_next: true,
             can_previous: false,
         }),
+        music: services::chuhtune::Status {
+            running: true,
+            has_track: true,
+            playing: true,
+            position: 47.0,
+            duration: 243.0,
+            title: "Midnight City".into(),
+            artist: "M83".into(),
+            album: "Hurry Up, We're Dreaming".into(),
+            liked: true,
+            shuffle: true,
+            repeat: "off".into(),
+            volume: 0.7,
+            cover: None,
+            line: Some("waiting in a car, waiting for a ride in the dark".into()),
+            window: false,
+        },
         resources: services::system::Resources {
             cpu: Some(37),
             ram_used: 5.4,
@@ -164,8 +181,28 @@ fn dump() {
         );
         save(&dir, "bar", canvas.data(), width, height);
     }
-    let panels = std::env::var("CHUHSHELL_PREVIEW_PANELS")
-        .unwrap_or_else(|_| "control,calendar,battery,audio,system,power,notifications".into());
+    let idle_model = BarModel {
+        media: None,
+        ..bar_model()
+    };
+    let mut bar = Bar::new(&mut engine, width, height, &idle_model, 0.0);
+    let mut now = 0.0;
+    while now < 2000.0 {
+        bar.tick(now);
+        now += 16.0;
+    }
+    if let Some(mut canvas) = Canvas::new(width, height) {
+        bar.tree.collect_damage();
+        canvas.render(
+            &mut bar.tree,
+            &mut engine,
+            &Damage::full(width as i32, height as i32),
+        );
+        save(&dir, "bar-idle", canvas.data(), width, height);
+    }
+    let panels = std::env::var("CHUHSHELL_PREVIEW_PANELS").unwrap_or_else(|_| {
+        "control,calendar,battery,audio,system,power,notifications,music".into()
+    });
     let until = std::env::var("CHUHSHELL_PREVIEW_UNTIL")
         .ok()
         .and_then(|value| value.parse().ok())

@@ -665,13 +665,21 @@ struct MediaChip {
     label: SwapText,
     playing: bool,
     shown: bool,
+    idle: bool,
+    chuhtune: bool,
     opacity: Tween<f32>,
     ink: Tween<Color>,
 }
 
-fn media_icon(playing: bool, color: Color) -> TextSpec {
+fn media_icon(playing: bool, idle: bool, color: Color) -> TextSpec {
     TextSpec::plain(
-        if playing { "󰎈" } else { "󰏤" },
+        if idle {
+            "󰝚"
+        } else if playing {
+            "󰎈"
+        } else {
+            "󰏤"
+        },
         crate::theme::icons(),
         MEDIA_ICON.0,
         color,
@@ -685,7 +693,7 @@ impl MediaChip {
         if let Some(area) = input.get_mut(rect.area) {
             area.buttons = ui::input::Buttons::LEFT_RIGHT;
         }
-        let spec = media_icon(true, theme::green());
+        let spec = media_icon(true, false, theme::green());
         let metrics = engine.measure(&spec, 1.0);
         let icon = tree.add(
             rect.root,
@@ -715,20 +723,35 @@ impl MediaChip {
             label,
             playing: false,
             shown: false,
+            idle: true,
+            chuhtune: false,
             opacity: Tween::new(0.0, NORMAL, Easing::Linear),
             ink: Tween::new(theme::muted(), NORMAL, Easing::Linear),
         }
     }
 
-    fn apply(&mut self, engine: &mut TextEngine, media: &Option<(String, bool)>, now: Millis) {
-        self.shown = media.is_some();
-        self.opacity
-            .set_target(now, if self.shown { 1.0 } else { 0.0 });
-        if let Some((text, playing)) = media {
-            self.playing = *playing;
-            self.label.set(text, "");
-            self.label.flush(engine, now);
+    fn apply(
+        &mut self,
+        engine: &mut TextEngine,
+        media: &Option<(String, bool)>,
+        chuhtune: bool,
+        now: Millis,
+    ) {
+        self.shown = true;
+        self.idle = media.is_none();
+        self.chuhtune = chuhtune;
+        self.opacity.set_target(now, 1.0);
+        match media {
+            Some((text, playing)) => {
+                self.playing = *playing;
+                self.label.set(text, "");
+            }
+            None => {
+                self.playing = false;
+                self.label.set("", "");
+            }
         }
+        self.label.flush(engine, now);
         self.ink.set_target(
             now,
             if self.playing {
@@ -740,6 +763,9 @@ impl MediaChip {
     }
 
     fn width(&self) -> f32 {
+        if self.idle {
+            return 9.0 + 14.0 + 9.0;
+        }
         9.0 + 14.0 + 6.0 + self.label.implicit_width().ceil() + 10.0
     }
 
@@ -756,7 +782,10 @@ impl MediaChip {
         tree.set_visible(self.rect.root, self.visible());
         tree.set_opacity(self.rect.root, self.opacity.value());
         tree.set_size(self.rect.root, width, 22.0);
-        tree.set_text(self.icon, media_icon(self.playing, self.ink.value()));
+        tree.set_text(
+            self.icon,
+            media_icon(self.playing, self.idle, self.ink.value()),
+        );
         let height = self.label.implicit_height().ceil();
         self.label.place(
             tree,
@@ -1165,7 +1194,8 @@ impl Bar {
         );
         self.clock.label.set(&model.clock, "");
         self.clock.label.flush(engine, now);
-        self.media.apply(engine, &model.media, now);
+        self.media
+            .apply(engine, &model.media, model.media_chuhtune, now);
         self.resources.apply(model, now);
         self.keyboard.label.set(&model.keyboard_label, "");
         self.keyboard.label.flush(engine, now);
@@ -1377,7 +1407,7 @@ impl Bar {
         let system = self.panel == "system";
         self.resources.rect.sync(now, input, system);
         self.clock.rect.sync(now, input, self.panel == "calendar");
-        self.media.rect.sync(now, input, false);
+        self.media.rect.sync(now, input, self.panel == "music");
         self.keyboard.rect.sync(now, input, false);
         for icon in &mut self.tray {
             icon.rect.sync(now, input, false);
@@ -1450,11 +1480,14 @@ impl Bar {
             return (!right).then_some(BarAction::Workspace(entry.id));
         }
         if area == self.media.rect.area {
-            return self.media.shown.then_some(BarAction::Media(if right {
-                services::media::Command::Next
-            } else {
-                services::media::Command::Toggle
-            }));
+            if right {
+                return (!self.media.idle)
+                    .then_some(BarAction::Media(services::media::Command::Next));
+            }
+            if self.media.idle || self.media.chuhtune {
+                return self.open("music", area);
+            }
+            return Some(BarAction::Media(services::media::Command::Toggle));
         }
         if area == self.clock.rect.area && !right {
             return self.open("calendar", area);

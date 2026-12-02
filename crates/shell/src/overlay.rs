@@ -20,7 +20,8 @@ use crate::{
     theme::{self, NORMAL, SLOW},
 };
 
-pub const ANCHORED: [&str; 9] = [
+pub const ANCHORED: [&str; 10] = [
+    "music",
     "wifi",
     "vpn",
     "bluetooth",
@@ -32,7 +33,8 @@ pub const ANCHORED: [&str; 9] = [
     "notifications",
 ];
 pub const CENTERED: [&str; 5] = ["launcher", "wallpapers", "themes", "clipboard", "power"];
-const MODULE: [&str; 8] = [
+const MODULE: [&str; 9] = [
+    "music",
     "wifi",
     "vpn",
     "bluetooth",
@@ -70,6 +72,7 @@ fn card_shadow() -> ui::Shadow {
 pub fn panel_width(p: &str, available: f64) -> f64 {
     match p {
         "tray" => 293.0,
+        "music" => 440.0,
         "wallpapers" | "themes" => 1000f64.min(available - 40.0),
         "launcher" | "clipboard" => 720.0,
         "control" => 520.0,
@@ -103,6 +106,7 @@ pub fn panel_height(p: &str, available: f64, tray_tall: bool, wifi_prompt: bool)
         "themes" => 780.0,
         "launcher" | "clipboard" => 650.0,
         "calendar" => 500.0,
+        "music" => 520.0,
         "notifications" => 640.0,
         "power" => 290.0,
         _ => 580.0,
@@ -173,6 +177,7 @@ enum View {
     Launcher(Box<LauncherPanel>),
     Clipboard(Box<ClipboardPanel>),
     Wallpapers(Box<WallpapersPanel>),
+    Music(Box<crate::panels::music::MusicPanel>),
     Themes(Box<ThemesPanel>),
     Battery(Box<BatteryPanel>),
     Audio(Box<AudioPanel>),
@@ -406,6 +411,7 @@ impl Overlay {
             View::Audio(panel) => (panel.areas(), Some(panel.root)),
             View::Power(panel) => (panel.areas(), Some(panel.root)),
             View::Calendar(panel) => (panel.areas(), Some(panel.root)),
+            View::Music(panel) => (panel.areas(), Some(panel.root)),
             View::System(panel) => (panel.areas(), Some(panel.root)),
             View::None => (Vec::new(), None),
         };
@@ -489,6 +495,16 @@ impl Overlay {
         } else if name == "power" {
             let panel = PowerPanel::new(&mut self.tree, &mut self.input, engine, self.content);
             self.view = View::Power(Box::new(panel));
+        } else if name == "music" {
+            let panel = crate::panels::music::MusicPanel::new(
+                &mut self.tree,
+                &mut self.input,
+                engine,
+                self.content,
+                &self.data,
+                now,
+            );
+            self.view = View::Music(Box::new(panel));
         } else if name == "calendar" {
             let panel = CalendarPanel::new(
                 &mut self.tree,
@@ -615,6 +631,7 @@ impl Overlay {
             View::Battery(panel) => panel.sync(engine, data, now),
             View::Audio(panel) => panel.sync(&mut self.tree, &mut self.input, engine, data, now),
             View::Calendar(panel) => panel.sync(engine, data),
+            View::Music(panel) => panel.sync(&mut self.tree, engine, data, now),
             View::System(panel) => panel.sync(&mut self.tree, &mut self.input, engine, data, now),
             View::Power(_) => {}
             View::None => {}
@@ -952,6 +969,7 @@ impl Overlay {
             View::Audio(panel) => panel.layout(tree, cw, ch),
             View::Power(panel) => panel.layout(tree, cw, ch),
             View::Calendar(panel) => panel.layout(tree, engine, cw, ch),
+            View::Music(panel) => panel.layout(tree, engine, cw, ch),
             View::System(panel) => panel.layout(tree, cw, ch),
             View::None => {}
         }
@@ -995,6 +1013,7 @@ impl Overlay {
                 actions.extend(more);
             }
             View::Battery(panel) => running |= panel.tick(&mut self.tree, &self.input, now),
+            View::Music(panel) => running |= panel.tick(&mut self.tree, &self.input, now),
             View::Audio(panel) => running |= panel.tick(&mut self.tree, &self.input, now),
             View::Power(panel) => {
                 let (busy, more) = panel.tick(&mut self.tree, &self.input, engine, now);
@@ -1180,6 +1199,7 @@ impl Overlay {
             }
             View::Themes(panel) => actions.extend(panel.handle(events, now)),
             View::Battery(panel) => actions.extend(panel.handle(&self.tree, events, pointer)),
+            View::Music(panel) => actions.extend(panel.handle(&self.tree, events, pointer)),
             View::Audio(panel) => actions.extend(panel.handle(&self.tree, events, pointer)),
             View::Power(panel) => actions.extend(panel.handle(events, now)),
             View::Calendar(panel) => panel.handle(events, pointer, &self.tree, now),
@@ -1239,6 +1259,7 @@ impl Overlay {
                 }
                 View::Audio(panel) => actions.extend(panel.motion(&self.tree, &self.input, lx, ly)),
                 View::Calendar(panel) => panel.motion(&self.tree, &self.input, lx, ly),
+                View::Music(panel) => panel.motion(&self.tree, &self.input, lx, ly),
                 View::Wallpapers(panel) => {
                     panel.motion(&mut self.tree, engine, &self.input, lx, ly)
                 }
@@ -1270,6 +1291,7 @@ impl Overlay {
             }
             View::Power(panel) => panel.key(event, now),
             View::Calendar(panel) => panel.key(event, now),
+            View::Music(panel) => panel.key(event),
             View::Themes(panel) => panel.key(event),
             _ => (false, Vec::new()),
         };
@@ -1297,6 +1319,7 @@ impl Overlay {
             View::Vpn(panel) => panel.tooltip(&self.input)?,
             View::Bluetooth(panel) => panel.tooltip(&self.input)?,
             View::Battery(panel) => panel.tooltip(&self.input)?,
+            View::Music(panel) => panel.tooltip(&self.input)?,
             View::Audio(panel) => panel.tooltip(&self.input)?,
             View::System(panel) => panel.tooltip(&self.input)?,
             View::Tray(_)

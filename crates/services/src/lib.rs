@@ -1,5 +1,6 @@
 pub mod apps;
 pub mod audio;
+pub mod chuhtune;
 pub mod clipboard;
 pub mod clock;
 pub mod compositor;

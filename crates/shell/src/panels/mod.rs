@@ -6,6 +6,7 @@ pub mod clipboard;
 pub mod control;
 pub mod kit;
 pub mod launcher;
+pub mod music;
 pub mod notifications;
 pub mod picker;
 pub mod power;
@@ -72,6 +73,7 @@ pub enum PanelAction {
     Session(&'static str),
     Kill(i32, bool),
     Media(services::media::Command),
+    Music(crate::musicctl::MusicCommand),
 }
 
 #[derive(Clone, Debug)]
@@ -190,4 +192,6 @@ pub struct PanelData {
     pub system_detail: Option<services::system::Detail>,
     pub media: Option<services::media::Track>,
     pub media_art: Art,
+    pub music: services::chuhtune::Status,
+    pub music_art: Art,
 }

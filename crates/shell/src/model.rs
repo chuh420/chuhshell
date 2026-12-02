@@ -63,6 +63,7 @@ pub struct BarModel {
     pub unread_notifications: u32,
     pub tray: Vec<(String, Option<std::sync::Arc<ui::tiny_skia::Pixmap>>)>,
     pub media: Option<(String, bool)>,
+    pub media_chuhtune: bool,
 }
 
 impl Default for BarModel {
@@ -95,6 +96,7 @@ impl Default for BarModel {
             unread_notifications: 0,
             tray: Vec::new(),
             media: None,
+            media_chuhtune: false,
         }
     }
 }

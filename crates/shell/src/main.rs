@@ -13,6 +13,7 @@ mod logger;
 mod mediactl;
 mod memory;
 mod model;
+mod musicctl;
 mod netctl;
 mod notify;
 mod osd;
