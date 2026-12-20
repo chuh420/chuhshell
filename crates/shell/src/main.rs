@@ -1,6 +1,7 @@
 mod app;
 mod appsctl;
 mod bar;
+mod bar_plain;
 mod card;
 mod clipctl;
 mod configctl;

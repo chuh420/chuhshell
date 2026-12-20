@@ -6,7 +6,7 @@ this file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### added
 
-- styles: `ink` (the look so far), `plain` (square, flat, monospace, no shadows) and `pixel` (unscii font, no antialiasing, hard shadows, frames, stepped motion). the style is independent of the palette and is picked in the themes panel, with `chuhshell msg theme style` or with `theme.style`.
+- styles: `ink` (the look so far), `plain` (monochrome, hairlines, its own bar, control center and launcher) and `pixel` (unscii font, no antialiasing, hard shadows, frames, stepped motion). the style is independent of the palette and is picked in the themes panel, with `chuhshell msg theme style` or with `theme.style`.
 - styles reach the apps: `style/hyprland.lua` with rounding, gaps, border, shadow and blur, and `style/kitty.conf` with the terminal font, rewritten on a style change before the `theme_changed` hook runs.
 - music panel for chuhtune from the bar media chip.
 

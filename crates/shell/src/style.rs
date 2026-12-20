@@ -11,6 +11,12 @@ pub enum Workspaces {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Surfaces {
+    Ink,
+    Plain,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reveal {
     Grow,
     Fade,
@@ -71,6 +77,7 @@ pub struct Style {
     pub card: CardStyle,
     pub launcher_split: bool,
     pub reveal: Reveal,
+    pub surfaces: Surfaces,
     pub apps: AppStyle,
 }
 
@@ -120,6 +127,7 @@ pub const INK: Style = Style {
     },
     launcher_split: true,
     reveal: Reveal::Grow,
+    surfaces: Surfaces::Ink,
     apps: AppStyle {
         rounding: 14,
         gaps_in: 6,
@@ -153,7 +161,7 @@ pub const PLAIN: Style = Style {
         text_family: None,
     },
     fonts: Fonts {
-        ui: "JetBrains Mono",
+        ui: "Adwaita Sans",
         icons: "JetBrainsMono Nerd Font Mono",
         icon_fallback: "JetBrainsMonoNL Nerd Font",
     },
@@ -180,6 +188,7 @@ pub const PLAIN: Style = Style {
     },
     launcher_split: false,
     reveal: Reveal::Fade,
+    surfaces: Surfaces::Plain,
     apps: AppStyle {
         rounding: 0,
         gaps_in: 4,
@@ -243,6 +252,7 @@ pub const PIXEL: Style = Style {
     },
     launcher_split: true,
     reveal: Reveal::Grow,
+    surfaces: Surfaces::Ink,
     apps: AppStyle {
         rounding: 0,
         gaps_in: 6,

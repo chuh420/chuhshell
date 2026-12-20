@@ -21,6 +21,23 @@ const SPACING: f32 = 14.0;
 const ICON_WIDTH: f32 = 24.0;
 const TRACK_WIDTH: f32 = ROW_WIDTH - 24.0 - 44.0 - 28.0;
 const TRACK: f32 = 8.0;
+const THIN: f32 = 2.0;
+
+fn plain() -> bool {
+    crate::style::current().surfaces == crate::style::Surfaces::Plain
+}
+
+fn track_height() -> f32 {
+    if plain() { THIN } else { TRACK }
+}
+
+fn accent() -> ui::Color {
+    if plain() {
+        theme::text()
+    } else {
+        theme::green()
+    }
+}
 
 pub fn layer_config(output: OutputId) -> LayerConfig {
     LayerConfig {
@@ -123,8 +140,15 @@ impl Osd {
                 0.0,
                 0.0,
                 TRACK_WIDTH,
-                TRACK,
-                RectPaint::solid(theme::elevated(), TRACK / 2.0),
+                track_height(),
+                RectPaint::solid(
+                    if plain() {
+                        theme::line()
+                    } else {
+                        theme::elevated()
+                    },
+                    TRACK / 2.0,
+                ),
             ),
         );
         let fill = tree.add(
@@ -133,8 +157,8 @@ impl Osd {
                 0.0,
                 0.0,
                 0.0,
-                TRACK,
-                RectPaint::solid(theme::green(), TRACK / 2.0),
+                track_height(),
+                RectPaint::solid(accent(), TRACK / 2.0),
             ),
         );
         let mut caption = SwapText::new(
@@ -207,7 +231,7 @@ impl Osd {
         } else if (kind == "volume" && state.muted()) || (kind == "mic" && state.mic_muted()) {
             theme::muted()
         } else {
-            theme::green()
+            accent()
         };
         self.icon_color.set_target(now, icon_color);
         let icon = osd_icon(state);
@@ -219,10 +243,10 @@ impl Osd {
         self.fill_width.set_target(now, TRACK_WIDTH * level / 100.0);
         self.fill_color.set_target(
             now,
-            if kind == "brightness" {
+            if kind == "brightness" && !plain() {
                 theme::yellow()
             } else {
-                theme::green()
+                accent()
             },
         );
         if self.has_bar {
@@ -281,7 +305,7 @@ impl Osd {
         };
         let row_height = icon_height
             .max(18.0)
-            .max(if self.has_bar { TRACK } else { 0.0 });
+            .max(if self.has_bar { track_height() } else { 0.0 });
         tree.set_pos(self.row, ROW_X, ui::layout::center(HEIGHT, row_height));
         tree.set_size(self.row, ROW_WIDTH, row_height);
         tree.set_pos(self.icon, 0.0, ui::layout::center(row_height, icon_height));
@@ -305,9 +329,9 @@ impl Osd {
         tree.set_pos(
             self.track,
             ICON_WIDTH + SPACING,
-            ui::layout::center(row_height, TRACK),
+            ui::layout::center(row_height, track_height()),
         );
-        tree.set_size(self.fill, self.fill_width.value(), TRACK);
+        tree.set_size(self.fill, self.fill_width.value(), track_height());
         let color = self.fill_color.value();
         tree.set_fill(self.fill, color);
         self.caption.place(

@@ -24,6 +24,13 @@ const INSET: f32 = 26.0;
 const ISLAND_RADIUS: f32 = 22.0;
 const CACHE_BUFFER: f32 = 320.0;
 const FOOTER_GAP: usize = 7;
+const PLAIN_INSET: f32 = 8.0;
+const PLAIN_FOOTER: f32 = 32.0;
+const PLAIN_TEXT: f32 = 10.0;
+
+fn plain() -> bool {
+    crate::style::current().surfaces == crate::style::Surfaces::Plain
+}
 const TIGHT_GAP: usize = 3;
 
 struct Row {
@@ -55,6 +62,7 @@ pub struct LauncherPanel {
     empty_opacity: Tween<f32>,
     footer: Label,
     footer_gap: usize,
+    footer_rule: NodeId,
     apps: Arc<Vec<AppEntry>>,
     hidden: Vec<String>,
     pinned: Vec<String>,
@@ -139,6 +147,11 @@ impl LauncherPanel {
             theme::muted(),
         );
         let footer = label(tree, engine, inner, "", 10.0, theme::muted());
+        let footer_rule = tree.add(
+            root,
+            Node::rect(0.0, 0.0, 0.0, 0.0, ui::RectPaint::solid(theme::line(), 0.0)),
+        );
+        tree.set_visible(footer_rule, false);
         let mut panel = Self {
             root,
             card,
@@ -153,6 +166,7 @@ impl LauncherPanel {
             empty_opacity: Tween::new(0.0, NORMAL, Easing::Linear),
             footer,
             footer_gap: FOOTER_GAP,
+            footer_rule,
             apps: data.apps.clone(),
             hidden: data.hidden.clone(),
             pinned: data.pinned.clone(),
@@ -257,6 +271,27 @@ impl LauncherPanel {
     fn update_footer(&mut self, engine: &mut TextEngine) {
         let hidden = self.current_row().is_some_and(|row| row.hidden);
         let pinned = self.current_row().is_some_and(|row| row.pinned);
+        if plain() {
+            let mut spec = TextSpec::plain("", crate::theme::font(), PLAIN_TEXT, theme::muted());
+            spec.spans.clear();
+            for (key, word) in [
+                ("↑↓", "Move"),
+                ("↵", "Open"),
+                ("Ctrl P", if pinned { "Unpin" } else { "Pin" }),
+                ("Ctrl H", if hidden { "Unhide" } else { "Hide" }),
+                ("Esc", "Close"),
+            ] {
+                let mut key_span = ui::Span::new(key, crate::theme::icons(), PLAIN_TEXT - 0.5);
+                key_span.color = Some(theme::text());
+                let mut word_span =
+                    ui::Span::new(format!(" {word}     "), crate::theme::font(), PLAIN_TEXT);
+                word_span.color = Some(theme::muted());
+                spec.spans.push(key_span);
+                spec.spans.push(word_span);
+            }
+            self.footer.set_spec(engine, spec);
+            return;
+        }
         let gap = " ".repeat(self.footer_gap);
         let pad = if self.footer_gap > TIGHT_GAP {
             "  "
@@ -336,6 +371,10 @@ impl LauncherPanel {
     }
 
     pub fn layout(&mut self, tree: &mut Tree, engine: &mut TextEngine, width: f32, height: f32) {
+        if plain() {
+            self.layout_plain(tree, engine, width, height);
+            return;
+        }
         self.search.layout(tree, engine, 0.0, width);
         let card_y = if crate::style::current().launcher_split {
             SEARCH_HEIGHT + ISLAND_GAP
@@ -396,6 +435,53 @@ impl LauncherPanel {
             .place(tree, (width - ew) / 2.0, (list.size - eh) / 2.0, ew, eh);
         let fw = self.footer.implicit_width().min(width);
         place_label(tree, &mut self.footer, 0.0, slots[3], fw);
+        self.layout_rows(tree);
+    }
+
+    fn layout_plain(&mut self, tree: &mut Tree, engine: &mut TextEngine, width: f32, height: f32) {
+        self.search.layout(tree, engine, 0.0, width);
+        let card_y = SEARCH_HEIGHT - 1.0;
+        let card_h = (height - card_y).max(0.0);
+        tree.set_pos(self.card, 0.0, card_y);
+        tree.set_size(self.card, width, card_h);
+        let inner_w = (width - PLAIN_INSET * 2.0).max(0.0);
+        let inner_h = (card_h - PLAIN_INSET - PLAIN_FOOTER).max(0.0);
+        tree.set_pos(self.inner, PLAIN_INSET, card_y + PLAIN_INSET);
+        tree.set_size(self.inner, inner_w, inner_h + PLAIN_FOOTER);
+        let count = self.rows.len();
+        let caption = TextSpec::plain(
+            format!("Applications · {count}"),
+            crate::theme::font(),
+            PLAIN_TEXT - 1.0,
+            theme::muted(),
+        );
+        self.eyebrow.set_spec(engine, caption);
+        tree.set_visible(self.title.node, false);
+        tree.set_visible(self.close.root, false);
+        tree.set_size(self.close.root, 0.0, 0.0);
+        let eyebrow_h = self.eyebrow.implicit_height().ceil();
+        let ew = self.eyebrow.implicit_width();
+        self.eyebrow.place(tree, 8.0, 0.0, ew, eyebrow_h);
+        let list_y = eyebrow_h + 8.0;
+        let list_h = (inner_h - list_y).max(0.0);
+        self.list.layout(tree, list_y, inner_w, list_h);
+        let ew = self.empty.implicit_width();
+        let eh = self.empty.implicit_height().ceil();
+        self.empty
+            .place(tree, (inner_w - ew) / 2.0, (list_h - eh) / 2.0, ew, eh);
+        let rule_y = height - PLAIN_FOOTER;
+        tree.set_visible(self.footer_rule, true);
+        tree.set_pos(self.footer_rule, 0.0, rule_y);
+        tree.set_size(self.footer_rule, width, 1.0);
+        let fw = self.footer.implicit_width().min(inner_w);
+        let fh = self.footer.implicit_height().ceil();
+        self.footer.place(
+            tree,
+            8.0,
+            inner_h + ((PLAIN_FOOTER - fh) / 2.0).round(),
+            fw,
+            fh,
+        );
         self.layout_rows(tree);
     }
 

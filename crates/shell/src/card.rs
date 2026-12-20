@@ -161,7 +161,18 @@ impl Card {
             icon_box,
             TextSpec::plain("󰂚", crate::theme::icons(), 18.0, theme::yellow()),
         );
-        let mut app_spec = TextSpec::plain("", crate::theme::font(), 9.0, theme::green());
+        let plain = crate::style::current().surfaces == crate::style::Surfaces::Plain;
+        let accent = if plain { theme::text() } else { theme::green() };
+        let mut app_spec = TextSpec::plain(
+            "",
+            crate::theme::font(),
+            9.0,
+            if plain {
+                theme::muted()
+            } else {
+                theme::green()
+            },
+        );
         if let Some(span) = app_spec.spans.first_mut() {
             span.letter_spacing = 0.6;
         }
@@ -189,10 +200,7 @@ impl Card {
             body,
             TextSpec::plain("", crate::theme::font(), 11.0, theme::muted()),
         );
-        let bar = tree.add(
-            body,
-            Node::rect(14.0, 0.0, 0.0, 2.0, rect(theme::green(), 1.0)),
-        );
+        let bar = tree.add(body, Node::rect(14.0, 0.0, 0.0, 2.0, rect(accent, 1.0)));
         let mut body_mouse = MouseArea::new(body);
         body_mouse.buttons = Buttons {
             left: true,
@@ -338,6 +346,8 @@ impl Card {
         }
         let accent = if critical {
             theme::red()
+        } else if crate::style::current().surfaces == crate::style::Surfaces::Plain {
+            theme::text()
         } else {
             theme::green()
         };

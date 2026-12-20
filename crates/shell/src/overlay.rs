@@ -71,12 +71,17 @@ fn card_shadow() -> ui::Shadow {
     }
 }
 
+fn plain() -> bool {
+    crate::style::current().surfaces == crate::style::Surfaces::Plain
+}
+
 pub fn panel_width(p: &str, available: f64) -> f64 {
     match p {
         "tray" => 293.0,
         "music" => 440.0,
         "wallpapers" | "themes" => 1000f64.min(available - 40.0),
         "launcher" | "clipboard" => 720.0,
+        "control" if plain() => crate::panels::control_plain::WIDTH,
         "control" => 520.0,
         "power" => 640.0,
         _ => 468.0,
@@ -111,6 +116,7 @@ pub fn panel_height(p: &str, available: f64, tray_tall: bool, wifi_prompt: bool)
         "music" => 520.0,
         "notifications" => 640.0,
         "power" => 290.0,
+        "control" if plain() => crate::panels::control_plain::HEIGHT,
         _ => 580.0,
     };
     (available - 70.0).min(value)
@@ -404,7 +410,7 @@ impl Overlay {
         }
         let old = std::mem::replace(&mut self.view, View::None);
         let (areas, root) = match old {
-            View::Control(panel) => (panel.areas(), Some(panel.root)),
+            View::Control(panel) => (panel.areas(), Some(panel.root())),
             View::Notifications(panel) => (panel.areas(), Some(panel.root)),
             View::Tray(panel) => (panel.areas(), Some(panel.root)),
             View::Wifi(panel) => (panel.areas(), Some(panel.root)),
@@ -950,7 +956,7 @@ impl Overlay {
         }
         let shift = (gx - x) / scale;
         let module = MODULE.contains(&self.content_panel.as_str());
-        let margin = if split {
+        let margin = if split || (plain() && self.content_panel == "control") {
             0.0
         } else if module {
             24.0
@@ -1182,7 +1188,7 @@ impl Overlay {
         }
         let pointer = self.local(self.pointer);
         match &mut self.view {
-            View::Control(panel) => actions.extend(panel.handle(&self.tree, events, pointer)),
+            View::Control(panel) => actions.extend(panel.handle(&mut self.tree, events, pointer)),
             View::Notifications(panel) => {
                 actions.extend(panel.handle(&self.tree, engine, events, pointer, now))
             }
@@ -1271,7 +1277,7 @@ impl Overlay {
         if matches!(kind, PointerKind::Motion) {
             match &mut self.view {
                 View::Control(panel) => {
-                    actions.extend(panel.motion(&self.tree, &self.input, lx, ly))
+                    actions.extend(panel.motion(&mut self.tree, &self.input, lx, ly))
                 }
                 View::Notifications(panel) => panel.motion(&self.input, lx),
                 View::Wifi(panel) => panel.motion(&mut self.tree, engine, &self.input, lx, ly),

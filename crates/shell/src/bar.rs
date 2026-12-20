@@ -921,7 +921,7 @@ impl Keyboard {
     }
 }
 
-pub struct Bar {
+pub struct InkBar {
     pub tree: Tree,
     pub input: Input,
     body: NodeId,
@@ -959,7 +959,7 @@ pub struct Bar {
     panel: String,
 }
 
-impl Bar {
+impl InkBar {
     pub fn new(
         engine: &mut TextEngine,
         width: u32,
@@ -1779,13 +1779,82 @@ impl Bar {
     }
 }
 
+pub enum Bar {
+    Ink(Box<InkBar>),
+    Plain(Box<crate::bar_plain::PlainBar>),
+}
+
+impl Bar {
+    pub fn new(
+        engine: &mut TextEngine,
+        width: u32,
+        height: u32,
+        model: &BarModel,
+        now: Millis,
+    ) -> Self {
+        match crate::style::current().surfaces {
+            crate::style::Surfaces::Plain => Bar::Plain(Box::new(crate::bar_plain::PlainBar::new(
+                engine, width, height, model, now,
+            ))),
+            crate::style::Surfaces::Ink => {
+                Bar::Ink(Box::new(InkBar::new(engine, width, height, model, now)))
+            }
+        }
+    }
+
+    pub fn parts(&mut self) -> (&mut Tree, &mut Input) {
+        match self {
+            Bar::Ink(bar) => (&mut bar.tree, &mut bar.input),
+            Bar::Plain(bar) => (&mut bar.tree, &mut bar.input),
+        }
+    }
+
+    pub fn apply(&mut self, engine: &mut TextEngine, model: &BarModel, now: Millis, initial: bool) {
+        match self {
+            Bar::Ink(bar) => bar.apply(engine, model, now, initial),
+            Bar::Plain(bar) => bar.apply(engine, model, now, initial),
+        }
+    }
+
+    pub fn ring_bell(&mut self, now: Millis) {
+        match self {
+            Bar::Ink(bar) => bar.ring_bell(now),
+            Bar::Plain(bar) => bar.ring_bell(now),
+        }
+    }
+
+    pub fn handle(&mut self, events: &[InputEvent], now: Millis) -> Vec<BarAction> {
+        match self {
+            Bar::Ink(bar) => bar.handle(events, now),
+            Bar::Plain(bar) => bar.handle(events, now),
+        }
+    }
+
+    pub fn tooltip(&self) -> Option<TooltipTarget> {
+        match self {
+            Bar::Ink(bar) => bar.tooltip(),
+            Bar::Plain(bar) => bar.tooltip(),
+        }
+    }
+
+    pub fn tick(&mut self, now: Millis) -> bool {
+        match self {
+            Bar::Ink(bar) => bar.tick(now),
+            Bar::Plain(bar) => bar.tick(now),
+        }
+    }
+}
+
 fn keyboard_icon() -> String {
     KEYBOARD_ICON
         .replace("#a9b665", &theme::hex(theme::green()))
         .replace("#d4be98", &theme::hex(theme::text()))
 }
 
-fn workspace_ids(kind: Option<services::compositor::Kind>, model: &BarModel) -> Vec<i32> {
+pub(crate) fn workspace_ids(
+    kind: Option<services::compositor::Kind>,
+    model: &BarModel,
+) -> Vec<i32> {
     match kind {
         Some(kind) if kind.fixed_workspaces() => {
             let fixed = config::current().bar.workspaces as i32;
@@ -1819,7 +1888,7 @@ mod tests {
     fn launcher_tooltip_anchor_matches_qt_positioner() {
         let mut engine = crate::theme::text_engine();
         let model = BarModel::placeholder();
-        let mut bar = Bar::new(&mut engine, 1896, 35, &model, 0.0);
+        let mut bar = InkBar::new(&mut engine, 1896, 35, &model, 0.0);
         bar.tick(1000.0);
         let events = bar.input.motion(&bar.tree, 20.0, 15.0);
         bar.handle(&events, 1000.0);
@@ -1840,7 +1909,7 @@ mod tests {
     fn clock_has_no_tooltip() {
         let mut engine = crate::theme::text_engine();
         let model = BarModel::placeholder();
-        let mut bar = Bar::new(&mut engine, 1896, 35, &model, 0.0);
+        let mut bar = InkBar::new(&mut engine, 1896, 35, &model, 0.0);
         bar.tick(1000.0);
         let events = bar.input.motion(&bar.tree, 948.0, 17.0);
         bar.handle(&events, 1000.0);

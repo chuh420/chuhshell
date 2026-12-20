@@ -65,7 +65,12 @@ impl SearchBox {
         field.set_selection_color(tree, theme::line());
         field.set_focus(true, now);
         let mut border = Tween::new(theme::line(), NORMAL, Easing::Linear);
-        border.start(now, theme::line(), theme::green());
+        let focus = if crate::style::current().surfaces == crate::style::Surfaces::Plain {
+            theme::line()
+        } else {
+            theme::green()
+        };
+        border.start(now, theme::line(), focus);
         Self {
             rect,
             icon,
@@ -201,7 +206,9 @@ impl PickList {
                 },
             ),
         );
-        let _ = accent;
+        if crate::style::current().surfaces == crate::style::Surfaces::Plain {
+            tree.set_visible(accent, false);
+        }
         let bar = style.scrollbar.then(|| {
             let node = tree.add(
                 view,

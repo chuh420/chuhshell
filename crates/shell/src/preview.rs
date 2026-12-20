@@ -182,9 +182,9 @@ fn dump() {
         now += 16.0;
     }
     if let Some(mut canvas) = Canvas::new(width, height) {
-        bar.tree.collect_damage();
+        bar.parts().0.collect_damage();
         canvas.render(
-            &mut bar.tree,
+            bar.parts().0,
             &mut engine,
             &Damage::full(width as i32, height as i32),
         );
@@ -201,9 +201,9 @@ fn dump() {
         now += 16.0;
     }
     if let Some(mut canvas) = Canvas::new(width, height) {
-        bar.tree.collect_damage();
+        bar.parts().0.collect_damage();
         canvas.render(
-            &mut bar.tree,
+            bar.parts().0,
             &mut engine,
             &Damage::full(width as i32, height as i32),
         );

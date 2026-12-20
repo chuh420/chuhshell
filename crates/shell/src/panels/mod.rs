@@ -4,6 +4,7 @@ pub mod bluetooth;
 pub mod calendar;
 pub mod clipboard;
 pub mod control;
+pub mod control_plain;
 pub mod kit;
 pub mod launcher;
 pub mod music;

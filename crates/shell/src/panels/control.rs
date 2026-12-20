@@ -983,7 +983,7 @@ enum Footer {
     Suspend,
 }
 
-pub struct ControlPanel {
+pub struct InkControl {
     pub root: NodeId,
     header: Label,
     time: Label,
@@ -1002,7 +1002,7 @@ pub struct ControlPanel {
     height: f32,
 }
 
-impl ControlPanel {
+impl InkControl {
     pub fn new(
         tree: &mut Tree,
         input: &mut Input,
@@ -1547,5 +1547,103 @@ impl ControlPanel {
             }
         }
         None
+    }
+}
+
+pub enum ControlPanel {
+    Ink(Box<InkControl>),
+    Plain(Box<super::control_plain::PlainControl>),
+}
+
+impl ControlPanel {
+    pub fn new(
+        tree: &mut Tree,
+        input: &mut Input,
+        engine: &mut TextEngine,
+        parent: NodeId,
+        data: &PanelData,
+    ) -> Self {
+        match crate::style::current().surfaces {
+            crate::style::Surfaces::Plain => ControlPanel::Plain(Box::new(
+                super::control_plain::PlainControl::new(tree, input, engine, parent, data),
+            )),
+            crate::style::Surfaces::Ink => {
+                ControlPanel::Ink(Box::new(InkControl::new(tree, input, engine, parent, data)))
+            }
+        }
+    }
+
+    pub fn root(&self) -> NodeId {
+        match self {
+            ControlPanel::Ink(panel) => panel.root,
+            ControlPanel::Plain(panel) => panel.root,
+        }
+    }
+
+    pub fn areas(&self) -> Vec<AreaId> {
+        match self {
+            ControlPanel::Ink(panel) => panel.areas(),
+            ControlPanel::Plain(panel) => panel.areas(),
+        }
+    }
+
+    pub fn sync(
+        &mut self,
+        tree: &mut Tree,
+        engine: &mut TextEngine,
+        data: &PanelData,
+        now: Millis,
+    ) {
+        match self {
+            ControlPanel::Ink(panel) => panel.sync(tree, engine, data, now),
+            ControlPanel::Plain(panel) => panel.sync(tree, engine, data, now),
+        }
+    }
+
+    pub fn layout(&mut self, tree: &mut Tree, width: f32, height: f32) {
+        match self {
+            ControlPanel::Ink(panel) => panel.layout(tree, width, height),
+            ControlPanel::Plain(panel) => panel.layout(tree, width, height),
+        }
+    }
+
+    pub fn tick(&mut self, tree: &mut Tree, input: &Input, now: Millis) -> bool {
+        match self {
+            ControlPanel::Ink(panel) => panel.tick(tree, input, now),
+            ControlPanel::Plain(panel) => panel.tick(tree, input, now),
+        }
+    }
+
+    pub fn settle(&mut self, tree: &mut Tree, input: &Input) {
+        match self {
+            ControlPanel::Ink(panel) => panel.settle(tree, input),
+            ControlPanel::Plain(panel) => panel.settle(tree, input),
+        }
+    }
+
+    pub fn handle(
+        &mut self,
+        tree: &mut Tree,
+        events: &[InputEvent],
+        pointer: (f32, f32),
+    ) -> Vec<PanelAction> {
+        match self {
+            ControlPanel::Ink(panel) => panel.handle(tree, events, pointer),
+            ControlPanel::Plain(panel) => panel.handle(tree, events, pointer),
+        }
+    }
+
+    pub fn motion(&mut self, tree: &mut Tree, input: &Input, x: f32, y: f32) -> Vec<PanelAction> {
+        match self {
+            ControlPanel::Ink(panel) => panel.motion(tree, input, x, y),
+            ControlPanel::Plain(panel) => panel.motion(tree, input, x, y),
+        }
+    }
+
+    pub fn tooltip(&self, input: &Input) -> Option<TooltipSpot> {
+        match self {
+            ControlPanel::Ink(panel) => panel.tooltip(input),
+            ControlPanel::Plain(panel) => panel.tooltip(input),
+        }
     }
 }

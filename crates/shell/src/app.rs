@@ -1469,11 +1469,14 @@ impl App {
             return;
         };
         let running = bar.tick(now);
-        let events = bar.input.refresh(&bar.tree);
+        let events = {
+            let (tree, input) = bar.parts();
+            input.refresh(tree)
+        };
         if !events.is_empty() {
             bar.handle(&events, now);
         }
-        let mut damage = bar.tree.collect_damage();
+        let mut damage = bar.parts().0.collect_damage();
         if full {
             damage = Damage::full(canvas.width() as i32, canvas.height() as i32);
         }
@@ -1483,7 +1486,7 @@ impl App {
             }
             return;
         }
-        canvas.render(&mut bar.tree, &mut self.engine, &damage);
+        canvas.render(bar.parts().0, &mut self.engine, &damage);
         self.platform
             .present(surface, canvas.data(), &damage, running);
     }
@@ -1508,23 +1511,24 @@ impl App {
         let Some((bar, _)) = entry.view.as_mut() else {
             return;
         };
-        let events = match event.kind {
-            PointerKind::Enter | PointerKind::Motion => {
-                bar.input.motion(&bar.tree, event.x, event.y)
-            }
-            PointerKind::Leave => bar.input.leave(&bar.tree),
-            PointerKind::Press(button) => bar.input.press(&bar.tree, button, event.x, event.y),
-            PointerKind::Release(button) => bar.input.release(&bar.tree, button, event.x, event.y),
-            PointerKind::Wheel { y, .. } => {
-                if y == 0 {
-                    Vec::new()
-                } else {
-                    bar.input.wheel(&bar.tree, event.x, event.y, y)
+        let events = {
+            let (tree, input) = bar.parts();
+            match event.kind {
+                PointerKind::Enter | PointerKind::Motion => input.motion(tree, event.x, event.y),
+                PointerKind::Leave => input.leave(tree),
+                PointerKind::Press(button) => input.press(tree, button, event.x, event.y),
+                PointerKind::Release(button) => input.release(tree, button, event.x, event.y),
+                PointerKind::Wheel { y, .. } => {
+                    if y == 0 {
+                        Vec::new()
+                    } else {
+                        input.wheel(tree, event.x, event.y, y)
+                    }
                 }
             }
         };
         let actions = bar.handle(&events, now);
-        let cursor = bar.input.cursor();
+        let cursor = bar.parts().1.cursor();
         let tooltip = bar.tooltip();
         self.platform.set_cursor(cursor);
         for action in actions {
