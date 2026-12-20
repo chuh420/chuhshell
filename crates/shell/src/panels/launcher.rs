@@ -394,7 +394,7 @@ impl LauncherPanel {
         let eh = self.empty.implicit_height().ceil();
         self.empty
             .place(tree, (width - ew) / 2.0, (list.size - eh) / 2.0, ew, eh);
-        let fw = self.footer.implicit_width();
+        let fw = self.footer.implicit_width().min(width);
         place_label(tree, &mut self.footer, 0.0, slots[3], fw);
         self.layout_rows(tree);
     }

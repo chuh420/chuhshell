@@ -2,6 +2,8 @@ use ui::{Color, Span, TextSpec};
 
 pub const FAMILY: &str = "chuhshell decor";
 pub const FONT: &[u8] = include_bytes!("../assets/decor.otf");
+pub const PIXEL_FAMILY: &str = "unscii";
+pub const PIXEL_FONT: &[u8] = include_bytes!("../assets/pixel.otf");
 
 pub const LAUNCH: &str = "起動";
 pub const CONTROL: &str = "操作";
@@ -152,5 +154,35 @@ mod tests {
             .filter(|c| face.glyph_index(*c).is_none())
             .collect();
         assert!(missing.is_empty(), "missing glyphs: {missing}");
+    }
+
+    #[test]
+    fn pixel_font_is_monospaced_and_matched() {
+        let face = ttf_parser::Face::parse(PIXEL_FONT, 0).expect("pixel font face");
+        let names: Vec<String> = face
+            .names()
+            .into_iter()
+            .filter(|name| name.name_id == ttf_parser::name_id::FAMILY)
+            .filter_map(|name| name.to_string())
+            .collect();
+        assert!(names.iter().any(|name| name == PIXEL_FAMILY), "{names:?}");
+        assert_eq!(face.weight().to_number(), 400);
+        for c in "Ab9ЖяЁ%·■□".chars() {
+            assert!(face.glyph_index(c).is_some(), "missing {c}");
+        }
+        let mut engine = ui::TextEngine::new(&crate::theme::font_families());
+        engine.add_font(PIXEL_FONT);
+        let width = |engine: &mut ui::TextEngine, text: &str| {
+            engine
+                .measure(
+                    &TextSpec::plain(text, PIXEL_FAMILY, 16.0, Color::rgb(0xffffff)),
+                    1.0,
+                )
+                .width
+        };
+        let narrow = width(&mut engine, "iiii");
+        let wide = width(&mut engine, "MMMM");
+        assert!((narrow - wide).abs() < 0.01, "{narrow} {wide}");
+        assert!((wide - 32.0).abs() < 0.5, "{wide}");
     }
 }

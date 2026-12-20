@@ -67,6 +67,7 @@ package() {
   install -Dm644 LICENSE-MIT "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
   install -Dm644 LICENSE-APACHE "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"
   install -Dm644 crates/shell/assets/decor-font-license.txt "$pkgdir/usr/share/licenses/$pkgname/OFL-1.1"
+  install -Dm644 crates/shell/assets/pixel-font-license.txt "$pkgdir/usr/share/licenses/$pkgname/unscii"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
   install -Dm644 CHANGELOG.md "$pkgdir/usr/share/doc/$pkgname/CHANGELOG.md"
 }

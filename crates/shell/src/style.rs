@@ -19,6 +19,7 @@ pub enum Reveal {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ink {
     Line,
+    Text,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -74,6 +75,7 @@ pub const INK: Style = Style {
         antialias: true,
         pixel: 1,
         text_grid: 0.0,
+        text_family: None,
     },
     fonts: Fonts {
         ui: "Adwaita Sans",
@@ -121,6 +123,7 @@ pub const PLAIN: Style = Style {
         antialias: true,
         pixel: 1,
         text_grid: 0.0,
+        text_family: None,
     },
     fonts: Fonts {
         ui: "JetBrains Mono",
@@ -152,7 +155,58 @@ pub const PLAIN: Style = Style {
     reveal: Reveal::Fade,
 };
 
-pub const BUILTIN: &[Style] = &[INK, PLAIN];
+pub const PIXEL: Style = Style {
+    name: "pixel",
+    label: "pixel",
+    look: Look {
+        corners: 0.0,
+        corner_floor: 4.0,
+        shadow: ShadowStyle::Hard {
+            offset: 4.0,
+            alpha: 0.9,
+        },
+        ripple: false,
+        motion: Motion {
+            speed: 1.0,
+            overshoot: false,
+            steps: 6,
+        },
+        antialias: false,
+        pixel: 1,
+        text_grid: 16.0,
+        text_family: Some(crate::decor::PIXEL_FAMILY),
+    },
+    fonts: Fonts {
+        ui: crate::decor::PIXEL_FAMILY,
+        icons: "JetBrainsMono Nerd Font Mono",
+        icon_fallback: "JetBrainsMonoNL Nerd Font",
+    },
+    decor: false,
+    palette: "gruvbox",
+    bar: BarStyle {
+        height: 28.0,
+        top: 6.0,
+        side: 10.0,
+        radius: 4.0,
+        border: 2.0,
+        border_ink: Ink::Text,
+        separators: true,
+        workspaces: Workspaces::Digits,
+        well: false,
+    },
+    card: CardStyle {
+        radius: 4.0,
+        anchored_radius: 4.0,
+        border: 2.0,
+        border_ink: Ink::Text,
+        top: 58.0,
+        dim: 1.0,
+    },
+    launcher_split: true,
+    reveal: Reveal::Grow,
+};
+
+pub const BUILTIN: &[Style] = &[INK, PLAIN, PIXEL];
 
 pub const DEFAULT: &str = "ink";
 
@@ -204,6 +258,7 @@ pub fn select(config: &config::Config) -> bool {
 pub fn ink(ink: Ink) -> ui::Color {
     match ink {
         Ink::Line => crate::theme::line(),
+        Ink::Text => crate::theme::text(),
     }
 }
 

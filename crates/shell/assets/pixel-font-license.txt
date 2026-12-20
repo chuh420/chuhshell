@@ -1,0 +1,7 @@
+pixel.otf is unscii-16 by Viznut, from http://viznut.fi/unscii/
+
+the copy here sets the OS/2 weight class to 400 (the original says 0, which
+made the text engine prefer other fonts).
+
+Unscii is in the public domain, except the unscii-16-full variant, which is not
+included here.

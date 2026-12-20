@@ -63,6 +63,9 @@ pub fn icon_fallback() -> &'static str {
 pub fn text_engine() -> ui::TextEngine {
     let mut engine = ui::TextEngine::new(&font_families());
     engine.add_font(crate::decor::FONT);
+    if fonts().ui == crate::decor::PIXEL_FAMILY {
+        engine.add_font(crate::decor::PIXEL_FONT);
+    }
     engine
 }
 
