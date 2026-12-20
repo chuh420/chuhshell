@@ -126,9 +126,10 @@ pub struct App {
 }
 
 fn bar_config(output: OutputId) -> LayerConfig {
-    let top = (6.0 * crate::theme::scale()).round() as i32;
-    let side = (10.0 * crate::theme::scale()).round() as i32;
-    let height = (28.0 * crate::theme::scale()).ceil() as u32;
+    let bar = crate::style::current().bar;
+    let top = (bar.top * crate::theme::scale()).round() as i32;
+    let side = (bar.side * crate::theme::scale()).round() as i32;
+    let height = (bar.height * crate::theme::scale()).ceil() as u32;
     LayerConfig {
         namespace: "material-bar".into(),
         layer: Layer::Top,

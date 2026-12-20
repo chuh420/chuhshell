@@ -104,17 +104,10 @@ impl NotificationsPanel {
         let list_area = input.add(list_mouse);
         let scroller = tree.add(list, Node::new(0.0, 0.0, 0.0, 0.0));
         let empty = tree.add(list, Node::new(0.0, 0.0, 0.0, 0.0));
-        let empty_icon = Label::new(
-            tree,
-            engine,
-            empty,
-            TextSpec::plain(
-                crate::decor::QUIET,
-                crate::decor::FAMILY,
-                46.0,
-                theme::line(),
-            ),
-        );
+        let empty_icon = Label::new(tree, engine, empty, {
+            let (mark, family) = crate::decor::quiet(data.dnd);
+            TextSpec::plain(mark, family, 46.0, theme::line())
+        });
         let empty_label = Label::new(
             tree,
             engine,
@@ -272,14 +265,8 @@ impl NotificationsPanel {
                 )
             },
         );
-        self.empty_icon.set_text(
-            engine,
-            if data.dnd {
-                crate::decor::SILENT
-            } else {
-                crate::decor::QUIET
-            },
-        );
+        self.empty_icon
+            .set_text(engine, crate::decor::quiet(data.dnd).0);
         self.empty_opacity
             .set_target(now, if count == 0 { 1.0 } else { 0.0 });
     }

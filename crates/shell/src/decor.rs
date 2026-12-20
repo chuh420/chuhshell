@@ -21,9 +21,31 @@ pub const QUIET: &str = "静";
 pub const SILENT: &str = "黙";
 pub const WEEKDAYS: [&str; 7] = ["月", "火", "水", "木", "金", "土", "日"];
 
+const LATIN_WEEKDAYS: [&str; 7] = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+
+pub fn weekdays() -> ([&'static str; 7], &'static str) {
+    if crate::style::decor() {
+        (WEEKDAYS, FAMILY)
+    } else {
+        (LATIN_WEEKDAYS, crate::theme::font())
+    }
+}
+
+pub fn quiet(dnd: bool) -> (&'static str, &'static str) {
+    match (crate::style::decor(), dnd) {
+        (true, true) => (SILENT, FAMILY),
+        (true, false) => (QUIET, FAMILY),
+        (false, true) => ("󰂛", crate::theme::icons()),
+        (false, false) => ("󰂚", crate::theme::icons()),
+    }
+}
+
 const NUMERALS: [&str; 10] = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
 
 pub fn numeral(id: i32) -> Option<&'static str> {
+    if !crate::style::decor() {
+        return None;
+    }
     usize::try_from(id - 1)
         .ok()
         .and_then(|index| NUMERALS.get(index).copied())
@@ -45,6 +67,15 @@ pub fn eyebrow(kanji: &str, text: &str, family: &str) -> TextSpec {
     let mut word = Span::new(text, family, 9.0);
     word.letter_spacing = 1.0;
     word.color = Some(crate::theme::muted());
+    if !crate::style::decor() {
+        return TextSpec {
+            spans: vec![word],
+            color: crate::theme::muted(),
+            elide_width: None,
+            wrap_width: None,
+            max_lines: None,
+        };
+    }
     TextSpec {
         spans: vec![
             span(kanji, 12.0, crate::theme::green()),
@@ -59,6 +90,9 @@ pub fn eyebrow(kanji: &str, text: &str, family: &str) -> TextSpec {
 }
 
 pub fn suffix(spec: &mut TextSpec, kanji: &str) {
+    if !crate::style::decor() {
+        return;
+    }
     let size = spec.spans.last().map_or(12.0, |span| span.size) * 0.8;
     spec.spans.push(separator(size));
     spec.spans.push(span(kanji, size, crate::theme::muted()));

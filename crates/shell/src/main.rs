@@ -25,6 +25,7 @@ mod powerctl;
 mod preview;
 mod sessionctl;
 mod state;
+mod style;
 mod theme;
 mod themectl;
 mod tooltip;

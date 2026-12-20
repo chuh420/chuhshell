@@ -132,7 +132,8 @@ impl CalendarPanel {
         );
         let prev = chip(tree, input, engine, root, "‹", theme::text(), true, None);
         let next = chip(tree, input, engine, root, "›", theme::text(), true, None);
-        let weekdays = crate::decor::WEEKDAYS
+        let (days, family) = crate::decor::weekdays();
+        let weekdays = days
             .iter()
             .enumerate()
             .map(|(index, day)| {
@@ -146,7 +147,7 @@ impl CalendarPanel {
                     tree,
                     engine,
                     root,
-                    TextSpec::plain(*day, crate::decor::FAMILY, 11.0, color),
+                    TextSpec::plain(*day, family, 11.0, color),
                 );
                 if weekend {
                     tree.set_opacity(label.node, 0.8);

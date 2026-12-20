@@ -22,7 +22,7 @@ pub struct Config {
 #[serde(default, deny_unknown_fields)]
 pub struct General {
     pub scale: f32,
-    pub corners: f32,
+    pub corners: Option<f32>,
     pub terminal: Option<String>,
     pub clock_format: String,
     pub wallpapers_dir: Option<PathBuf>,
@@ -32,7 +32,7 @@ impl Default for General {
     fn default() -> Self {
         Self {
             scale: 1.22,
-            corners: 0.35,
+            corners: None,
             terminal: None,
             clock_format: DEFAULT_CLOCK.into(),
             wallpapers_dir: None,
@@ -40,22 +40,12 @@ impl Default for General {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Fonts {
-    pub ui: String,
-    pub icons: String,
-    pub icon_fallback: String,
-}
-
-impl Default for Fonts {
-    fn default() -> Self {
-        Self {
-            ui: "Adwaita Sans".into(),
-            icons: "JetBrainsMono Nerd Font Mono".into(),
-            icon_fallback: "JetBrainsMonoNL Nerd Font".into(),
-        }
-    }
+    pub ui: Option<String>,
+    pub icons: Option<String>,
+    pub icon_fallback: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -149,6 +139,7 @@ impl Colors {
 #[serde(default, deny_unknown_fields)]
 pub struct Theme {
     pub name: String,
+    pub style: Option<String>,
     pub colors: Colors,
     pub auto: Option<bool>,
     pub scheme: Option<String>,
@@ -159,6 +150,7 @@ impl Default for Theme {
     fn default() -> Self {
         Self {
             name: "gruvbox".into(),
+            style: None,
             colors: Colors::default(),
             auto: None,
             scheme: None,
@@ -208,8 +200,9 @@ impl Config {
         if !(0.5..=4.0).contains(&scale) {
             errors.push(format!("general.scale: {scale} is outside 0.5..4"));
         }
-        let corners = self.general.corners;
-        if !(0.0..=1.0).contains(&corners) {
+        if let Some(corners) = self.general.corners
+            && !(0.0..=1.0).contains(&corners)
+        {
             errors.push(format!("general.corners: {corners} is outside 0..1"));
         }
         if self.general.clock_format.trim().is_empty() {
@@ -225,8 +218,12 @@ impl Config {
             ("fonts.ui", &self.fonts.ui),
             ("fonts.icons", &self.fonts.icons),
             ("fonts.icon_fallback", &self.fonts.icon_fallback),
+            ("theme.style", &self.theme.style),
         ] {
-            if value.trim().is_empty() {
+            if value
+                .as_deref()
+                .is_some_and(|value| value.trim().is_empty())
+            {
                 errors.push(format!("{key}: empty"));
             }
         }

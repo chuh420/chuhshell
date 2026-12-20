@@ -117,7 +117,9 @@ impl LauncherPanel {
         );
         tree.set_fill(search.rect, theme::bg());
         tree.set_radius(search.rect, ISLAND_RADIUS);
-        tree.set_shadow(search.rect, island_paint().shadow);
+        if crate::style::current().launcher_split {
+            tree.set_shadow(search.rect, island_paint().shadow);
+        }
         let style = PickStyle {
             resize: 0.0,
             intro_easing: Easing::OutCubic,
@@ -325,7 +327,11 @@ impl LauncherPanel {
 
     pub fn layout(&mut self, tree: &mut Tree, engine: &mut TextEngine, width: f32, height: f32) {
         self.search.layout(tree, engine, 0.0, width);
-        let card_y = SEARCH_HEIGHT + ISLAND_GAP;
+        let card_y = if crate::style::current().launcher_split {
+            SEARCH_HEIGHT + ISLAND_GAP
+        } else {
+            SEARCH_HEIGHT - 1.0
+        };
         let card_h = (height - card_y).max(0.0);
         tree.set_pos(self.card, 0.0, card_y);
         tree.set_size(self.card, width, card_h);

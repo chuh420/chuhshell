@@ -3,16 +3,18 @@
 
 [general]
 scale = 1.22
-# corner rounding: 1.0 keeps the full radius, 0.0 shrinks radii above 4 px to 4 px
-corners = 0.35
+# corner rounding, set by the style unless given here: 1.0 keeps the full radius,
+# 0.0 shrinks radii above the style's floor to that floor
+# corners = 0.35
 # terminal = "kitty"
 clock_format = "%a, %-d %b  ·  %H:%M"
 # wallpapers_dir = "~/Pictures/Wallpapers"
 
 [fonts]
-ui = "Adwaita Sans"
-icons = "JetBrainsMono Nerd Font Mono"
-icon_fallback = "JetBrainsMonoNL Nerd Font"
+# the style picks fonts; these keys override them for every style
+# ui = "Adwaita Sans"
+# icons = "JetBrainsMono Nerd Font Mono"
+# icon_fallback = "JetBrainsMonoNL Nerd Font"
 
 [bar]
 workspaces = 5
@@ -30,6 +32,7 @@ French = "FR"
 
 [theme]
 name = "gruvbox"
+# style = "ink"
 # auto = false
 # scheme = "vibrant"
 # templates = "~/.config/matugen/templates"

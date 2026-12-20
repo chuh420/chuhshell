@@ -47,6 +47,8 @@ const MODULE: [&str; 9] = [
 
 const SPLIT: [&str; 1] = ["launcher"];
 const DROP_MS: Millis = 420.0;
+const FADE_MS: Millis = 160.0;
+const FADE_SHIFT: f32 = 10.0;
 const MARGIN: f32 = 60.0;
 const MEDIA_EXTRA: f64 = 100.0;
 const SEED: f32 = 56.0;
@@ -131,7 +133,7 @@ pub fn panel_y(p: &str, h: f64, available: f64) -> f64 {
     if CENTERED.contains(&p) {
         return 130f64.min((available - h) / 2.0);
     }
-    58.0
+    crate::style::current().card.top
 }
 
 pub fn layer_config(output: OutputId) -> LayerConfig {
@@ -253,7 +255,10 @@ impl Overlay {
             0.0,
             RectPaint {
                 shadow: Some(card_shadow()),
-                ..RectPaint::solid(theme::bg(), 22.0).bordered(theme::line(), 1.0)
+                ..RectPaint::solid(theme::bg(), crate::style::current().card.radius).bordered(
+                    crate::style::ink(crate::style::current().card.border_ink),
+                    crate::style::current().card.border,
+                )
             },
         );
         card_node.scale = crate::theme::scale();
@@ -300,7 +305,7 @@ impl Overlay {
             y: Tween::new(0.0, 460.0, Easing::SPATIAL),
             width: Tween::new(0.0, 460.0, Easing::SPATIAL),
             height: Tween::new(0.0, 460.0, Easing::SPATIAL),
-            radius: Tween::new(22.0, SLOW, Easing::Linear),
+            radius: Tween::new(crate::style::current().card.radius, SLOW, Easing::Linear),
             dim_color: Tween::new(DIM_DEFAULT, NORMAL, Easing::Linear),
             content_opacity: Tween::new(1.0, 90.0, Easing::InQuad),
             content_shift: Tween::new(0.0, SLOW, Easing::OutCubic),
@@ -376,7 +381,9 @@ impl Overlay {
             }
             self.displayed = panel.to_string();
             let from = self.reveal;
-            self.open = if SPLIT.contains(&panel) {
+            self.open = if crate::style::current().reveal == crate::style::Reveal::Fade {
+                Tween::new(from, FADE_MS, Easing::OutCubic)
+            } else if SPLIT.contains(&panel) {
                 Tween::new(from, DROP_MS, Easing::OutQuint)
             } else {
                 Tween::new(from, 520.0, Easing::SPATIAL)
@@ -823,16 +830,18 @@ impl Overlay {
             return false;
         };
         let kind = self.displayed.clone();
+        let card_style = crate::style::current().card;
         let radius = if ANCHORED.contains(&kind.as_str()) {
-            14.0
+            card_style.anchored_radius
         } else {
-            22.0
+            card_style.radius
         };
         let dim = if ANCHORED.contains(&kind.as_str()) {
             DIM_ANCHORED
         } else {
             DIM_DEFAULT
         };
+        let dim = dim.with_alpha(dim.a * card_style.dim);
         self.dim_color.set_target(now, dim);
         if self.morph {
             self.x.set_target(now, tx);
@@ -865,7 +874,19 @@ impl Overlay {
         let centered = CENTERED.contains(&kind.as_str());
         let split = SPLIT.contains(&kind.as_str());
         let settled = (r - 1.0).abs() < 0.0005;
-        let (gx, gy, gw, gh, transforms) = if split {
+        let fade = crate::style::current().reveal == crate::style::Reveal::Fade;
+        let (gx, gy, gw, gh, transforms) = if fade {
+            (
+                x,
+                y,
+                w,
+                h,
+                vec![TransformOp::Translate {
+                    x: 0.0,
+                    y: -FADE_SHIFT * (1.0 - r),
+                }],
+            )
+        } else if split {
             (
                 x,
                 y,
@@ -910,8 +931,8 @@ impl Overlay {
         let tree = &mut self.tree;
         tree.set_pos(self.card, gx, gy);
         tree.set_size(self.card, gw, gh);
-        tree.set_clip(self.card, !settled && !centered);
-        tree.set_opacity(self.card, (r * 3.0).clamp(0.0, 1.0));
+        tree.set_clip(self.card, !settled && !centered && !fade);
+        tree.set_opacity(self.card, if fade { r } else { (r * 3.0).clamp(0.0, 1.0) });
         tree.set_transforms(self.card, &transforms);
         tree.set_radius(self.card, self.radius.value());
         if split {
@@ -920,7 +941,11 @@ impl Overlay {
             tree.set_shadow(self.card, None);
         } else {
             tree.set_fill(self.card, theme::bg());
-            tree.set_border(self.card, theme::line(), 1.0);
+            tree.set_border(
+                self.card,
+                crate::style::ink(card_style.border_ink),
+                card_style.border,
+            );
             tree.set_shadow(self.card, Some(card_shadow()));
         }
         let shift = (gx - x) / scale;

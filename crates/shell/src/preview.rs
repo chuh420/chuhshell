@@ -163,10 +163,17 @@ fn dump() {
     let Some(dir) = target() else {
         return;
     };
-    crate::theme::apply_config(&config::current());
+    let mut preview_config = (*config::current()).clone();
+    if let Ok(style) = std::env::var("CHUHSHELL_PREVIEW_STYLE") {
+        preview_config.theme.style = Some(style);
+    }
+    crate::style::select(&preview_config);
+    crate::theme::apply_config(&preview_config);
     let mut engine = crate::theme::text_engine();
     let scale = crate::theme::scale();
-    let (width, height) = (1896u32, (28.0 * scale).ceil() as u32);
+    let bar_style = crate::style::current().bar;
+    let width = (1920.0 - 2.0 * (bar_style.side * scale).round()) as u32;
+    let height = (bar_style.height * scale).ceil() as u32;
     let mut bar = Bar::new(&mut engine, width, height, &bar_model(), 0.0);
     let mut now = 0.0;
     while now < 2000.0 {

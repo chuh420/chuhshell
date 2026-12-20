@@ -88,12 +88,26 @@ pub fn apply_config(config: &config::Config) -> Changes {
     if scale_changed {
         ui::widgets::set_ui_scale(scale);
     }
-    ui::set_corners(config.general.corners);
+    let style = crate::style::current();
+    let mut look = style.look;
+    if let Some(corners) = config.general.corners {
+        look.corners = corners;
+    }
+    ui::set_look(look);
     let current = fonts();
+    let pick = |value: &Option<String>, fallback: &'static str, current: &'static str| {
+        value
+            .as_deref()
+            .map_or(fallback, |value| intern(value, current))
+    };
     let next = Fonts {
-        ui: intern(&config.fonts.ui, current.ui),
-        icons: intern(&config.fonts.icons, current.icons),
-        icon_fallback: intern(&config.fonts.icon_fallback, current.icon_fallback),
+        ui: pick(&config.fonts.ui, style.fonts.ui, current.ui),
+        icons: pick(&config.fonts.icons, style.fonts.icons, current.icons),
+        icon_fallback: pick(
+            &config.fonts.icon_fallback,
+            style.fonts.icon_fallback,
+            current.icon_fallback,
+        ),
     };
     let fonts_changed = next != current;
     if fonts_changed {
@@ -672,7 +686,7 @@ mod tests {
         assert_eq!(apply_config(&config), Changes::default());
         assert_eq!(scale(), 1.22);
         config.general.scale = 1.5;
-        config.fonts.ui = "Inter".into();
+        config.fonts.ui = Some("Inter".into());
         let changes = apply_config(&config);
         assert!(changes.scale && changes.fonts);
         assert_eq!(scale(), 1.5);

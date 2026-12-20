@@ -142,6 +142,12 @@ fn pop_sequence() -> Sequence {
 
 const PILL: f32 = 18.0;
 
+fn kanji(id: i32) -> Option<&'static str> {
+    (crate::style::current().bar.workspaces == crate::style::Workspaces::Kanji)
+        .then(|| crate::decor::numeral(id))
+        .flatten()
+}
+
 struct Workspaces {
     root: NodeId,
     well: NodeId,
@@ -224,7 +230,7 @@ impl Workspaces {
     fn label(&self, id: i32) -> (String, f32, Color) {
         let active = id == self.active_id;
         let occupied = self.occupied.contains(&id);
-        if let Some(kanji) = crate::decor::numeral(id) {
+        if let Some(kanji) = kanji(id) {
             let (size, ink) = if active {
                 (15.0, theme::dim())
             } else if occupied {
@@ -286,7 +292,7 @@ impl Workspaces {
                 if !kept.iter().any(|chip| chip.id == id) {
                     let (label, font_size, ink) = self.label(id);
                     let mut chip = chip(tree, input, engine, self.row, &label, ink, "");
-                    if crate::decor::numeral(id).is_some() {
+                    if kanji(id).is_some() {
                         chip.set_family(engine, crate::decor::FAMILY);
                     }
                     chip.set_label(engine, &label, font_size);
@@ -955,12 +961,14 @@ impl Bar {
         let mut input = Input::new();
         let body_width = width as f32 / crate::theme::scale();
         let body_height = height as f32 / crate::theme::scale();
+        let style = crate::style::current().bar;
         let mut body = Node::rect(
             0.0,
             0.0,
             body_width,
             body_height,
-            RectPaint::solid(theme::bg(), 10.0),
+            RectPaint::solid(theme::bg(), style.radius)
+                .bordered(crate::style::ink(style.border_ink), style.border),
         );
         body.scale = crate::theme::scale();
         body.origin = Some((0.0, 0.0));
@@ -1568,7 +1576,9 @@ impl Bar {
     fn layout(&mut self) {
         let tree = &mut self.tree;
         let height = self.height;
+        let separators = crate::style::current().bar.separators;
         let mark = |tree: &mut Tree, node: NodeId, x: Option<f32>| {
+            let x = x.filter(|_| separators);
             tree.set_visible(node, x.is_some());
             if let Some(x) = x {
                 tree.set_pos(node, x.round(), center(height, MARK));
