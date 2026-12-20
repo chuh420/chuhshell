@@ -28,10 +28,11 @@ chuhshell is in beta. I built it for my own desktop and then moved every persona
 - **battery**: UPower details, level and power history, power profiles.
 - **clipboard**: cliphist history with image thumbnails.
 - **wallpapers**: a gallery with search, live wallpapers through mpvpaper, a circle reveal on apply and an optional palette from the wallpaper through matugen.
-- **themes**: a panel with nine built-in palettes (including the shell's own ember, lavender and glacier), wallpaper colors and their matugen scheme, per-color overrides, and app color files rendered from your matugen templates for static palettes too.
+- **styles**: three looks that change the whole shell, independent of the palette. `ink` is the default: rounded cards, soft shadows, kanji decoration and expressive motion. `plain` is neutral: square corners, no shadows, JetBrains Mono, a flat bar from edge to edge and short fades. `pixel` draws with no antialiasing, in the embedded unscii font, with hard shadows, 2 px frames and stepped motion. a style also sets window rounding, gaps, borders, shadows and blur in Hyprland and the kitty font (see [files](#files)).
+- **themes**: a panel with style chips, nine built-in palettes (including the shell's own ember, lavender and glacier), wallpaper colors and their matugen scheme, per-color overrides, and app color files rendered from your matugen templates for static palettes too.
 - **cursors**: a cursor theme picker in the themes panel that can recolor themes to the current palette.
 - **calendar**, **power menu** and a **system** panel with cores, temperatures, disk, load and top processes.
-- **look**: thin corners by default (`general.corners`) and Japanese words next to the panel titles and calendar weekdays as decoration. the kanji come from an embedded Noto Sans CJK JP subset, so no CJK font is needed.
+- **look**: in `ink`, thin corners (`general.corners`) and Japanese words next to the panel titles and calendar weekdays as decoration. the kanji come from an embedded Noto Sans CJK JP subset, so no CJK font is needed.
 - **motion**: panels grow out of their bar chip, content and lists cascade in, clicks send a ripple from the pointer. the curves are the Material 3 expressive set.
 
 ## screenshots
@@ -133,12 +134,12 @@ chuhshell config path      # print where the shell looks
 ```toml
 [general]
 scale = 1.22                       # ui scale, 0.5 to 4
-corners = 0.35                     # corner rounding, 0 (radii above 4 px shrink to 4 px) to 1 (full radius)
+corners = 0.35                     # corner rounding over the style's value, 0 (radii shrink to the style's floor) to 1 (full radius)
 terminal = "foot"                  # default: $TERMINAL, xdg-terminal-exec, then kitty, foot, alacritty, wezterm, ghostty
 clock_format = "%a, %-d %b  ·  %H:%M"
 wallpapers_dir = "~/Pictures/Wallpapers"   # default: XDG_PICTURES_DIR/Wallpapers
 
-[fonts]
+[fonts]                            # the style picks fonts; keys set here win in every style
 ui = "Adwaita Sans"
 icons = "JetBrainsMono Nerd Font Mono"
 icon_fallback = "JetBrainsMonoNL Nerd Font"
@@ -154,6 +155,7 @@ pinned = ["kitty", "firefox"]      # matched against desktop file ids, shown fir
 
 [theme]
 name = "nord"                      # gruvbox, ember, lavender, glacier, catppuccin-mocha, nord, tokyo-night, rose-pine, everforest
+style = "plain"                    # ink, plain, pixel
 auto = false                       # colors from the wallpaper through matugen
 scheme = "tonal-spot"              # tonal-spot, content, fidelity, vibrant, rainbow, neutral
 templates = "~/.config/matugen/templates"
@@ -184,9 +186,13 @@ commands and hooks run through `sh -c`.
 | `~/.config/chuhshell/config.toml` | config |
 | `~/.local/state/chuhshell/` | wallpaper, theme mode, cursor, hidden and pinned apps, battery history, VPN favorites and recent countries |
 | `~/.local/state/chuhshell/theme/` | matugen output in `auto/`, your static snapshots, and `current` linking to one of them |
+| `~/.local/state/chuhshell/style/` | `hyprland.lua` and `kitty.conf` for the current style |
+| `~/.local/share/fonts/chuhshell/` | the unscii font, installed for the terminal when you pick `pixel` |
 | `~/.cache/chuhshell/` | previews, posters, clipboard thumbnails |
 
 in auto mode the shell renders its own color template plus every file in `theme.templates` into `theme/auto/`. for a static palette it fills the same templates with that palette's colors into `theme/<name>/`. a palette picked in the themes panel is remembered and wins over `theme.name` at startup. point your apps at `~/.local/state/chuhshell/theme/current/` and reload them from the `theme_changed` hook.
+
+a style picked in the themes panel or with `theme style` is remembered the same way and wins over `theme.style` at startup. the shell rewrites `style/hyprland.lua` and `style/kitty.conf` when the style changes and then runs the `theme_changed` hook. `hyprland.lua` returns a table with `rounding`, `gaps_in`, `gaps_out`, `border_size`, `shadow` (`enabled`, `range`, `sharp`, `color`) and `blur`; read it from your Hyprland Lua config with `dofile` and fall back to your own values. `kitty.conf` is empty unless the style wants its own terminal font; add `include ~/.local/state/chuhshell/style/kitty.conf` after your font settings.
 
 ## usage
 
@@ -211,6 +217,7 @@ running `chuhshell` with no arguments starts the shell. a second instance exits 
 | `theme [auto\|static\|toggle]` | wallpaper colors on or off |
 | `theme scheme [NAME\|next]` | pick the matugen scheme |
 | `theme palette [NAME]` | pick a static palette, or print the current one |
+| `theme style [NAME\|next]` | pick a style (`ink`, `plain`, `pixel`), or print the current one |
 | `inspect` | print the shell state as JSON |
 
 ```lua
@@ -272,4 +279,4 @@ to see the lab in the shell, start it with `CHUHSHELL_NETWORK_BUS=unix:path=/run
 
 licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option.
 
-the embedded decor font is a subset of Noto Sans CJK JP under the SIL Open Font License 1.1, see [decor-font-license.txt](crates/shell/assets/decor-font-license.txt).
+the embedded decor font is a subset of Noto Sans CJK JP under the SIL Open Font License 1.1, see [decor-font-license.txt](crates/shell/assets/decor-font-license.txt). the embedded pixel font is unscii-16 by Viznut, in the public domain, see [pixel-font-license.txt](crates/shell/assets/pixel-font-license.txt).

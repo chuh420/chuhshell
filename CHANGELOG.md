@@ -2,6 +2,19 @@
 
 this file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [unreleased]
+
+### added
+
+- styles: `ink` (the look so far), `plain` (square, flat, monospace, no shadows) and `pixel` (unscii font, no antialiasing, hard shadows, frames, stepped motion). the style is independent of the palette and is picked in the themes panel, with `chuhshell msg theme style` or with `theme.style`.
+- styles reach the apps: `style/hyprland.lua` with rounding, gaps, border, shadow and blur, and `style/kitty.conf` with the terminal font, rewritten on a style change before the `theme_changed` hook runs.
+- music panel for chuhtune from the bar media chip.
+
+### changed
+
+- `[fonts]` keys and `general.corners` are optional overrides on top of the style.
+- the toolkit lives in its own repository, chuhui.
+
 ## [0.1.0] - 2026-11-20
 
 the first tagged release. chuhshell is in beta: Hyprland is the daily driver, niri and sway were checked in nested sessions only.
