@@ -44,6 +44,7 @@ fn bar_model() -> BarModel {
         battery_plugged: false,
         unread_notifications: 2,
         media: Some(("Midnight City · M83".into(), true)),
+        clock: "Sat, 14 Nov  ·  22:49".into(),
         ..BarModel::placeholder()
     }
 }
