@@ -230,6 +230,16 @@ impl Workspaces {
     fn label(&self, id: i32) -> (String, f32, Color) {
         let active = id == self.active_id;
         let occupied = self.occupied.contains(&id);
+        if crate::style::current().bar.workspaces == crate::style::Workspaces::Digits {
+            let ink = if active {
+                theme::dim()
+            } else if occupied {
+                theme::text()
+            } else {
+                theme::muted()
+            };
+            return (id.to_string(), 12.0, ink);
+        }
         if let Some(kanji) = kanji(id) {
             let (size, ink) = if active {
                 (15.0, theme::dim())

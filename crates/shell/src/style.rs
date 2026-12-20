@@ -7,6 +7,7 @@ use crate::theme::Fonts;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Workspaces {
     Kanji,
+    Digits,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -104,7 +105,54 @@ pub const INK: Style = Style {
     reveal: Reveal::Grow,
 };
 
-pub const BUILTIN: &[Style] = &[INK];
+pub const PLAIN: Style = Style {
+    name: "plain",
+    label: "plain",
+    look: Look {
+        corners: 0.0,
+        corner_floor: 0.0,
+        shadow: ShadowStyle::None,
+        ripple: false,
+        motion: Motion {
+            speed: 0.7,
+            overshoot: false,
+            steps: 0,
+        },
+        antialias: true,
+        pixel: 1,
+        text_grid: 0.0,
+    },
+    fonts: Fonts {
+        ui: "JetBrains Mono",
+        icons: "JetBrainsMono Nerd Font Mono",
+        icon_fallback: "JetBrainsMonoNL Nerd Font",
+    },
+    decor: false,
+    palette: "tokyo-night",
+    bar: BarStyle {
+        height: 26.0,
+        top: 0.0,
+        side: 0.0,
+        radius: 0.0,
+        border: 0.0,
+        border_ink: Ink::Line,
+        separators: false,
+        workspaces: Workspaces::Digits,
+        well: false,
+    },
+    card: CardStyle {
+        radius: 0.0,
+        anchored_radius: 0.0,
+        border: 1.0,
+        border_ink: Ink::Line,
+        top: 40.0,
+        dim: 0.5,
+    },
+    launcher_split: false,
+    reveal: Reveal::Fade,
+};
+
+pub const BUILTIN: &[Style] = &[INK, PLAIN];
 
 pub const DEFAULT: &str = "ink";
 

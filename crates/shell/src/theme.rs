@@ -12,6 +12,7 @@ const EXTRA_FAMILIES: &[&str] = &[
     "Noto Sans Symbols 2",
     "Noto Sans CJK JP:weight=80",
     "Noto Color Emoji",
+    "Adwaita Sans",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

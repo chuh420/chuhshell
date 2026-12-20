@@ -23,6 +23,8 @@ const ISLAND_GAP: f32 = 12.0;
 const INSET: f32 = 26.0;
 const ISLAND_RADIUS: f32 = 22.0;
 const CACHE_BUFFER: f32 = 320.0;
+const FOOTER_GAP: usize = 7;
+const TIGHT_GAP: usize = 3;
 
 struct Row {
     app: AppEntry,
@@ -52,6 +54,7 @@ pub struct LauncherPanel {
     empty: Label,
     empty_opacity: Tween<f32>,
     footer: Label,
+    footer_gap: usize,
     apps: Arc<Vec<AppEntry>>,
     hidden: Vec<String>,
     pinned: Vec<String>,
@@ -149,6 +152,7 @@ impl LauncherPanel {
             empty,
             empty_opacity: Tween::new(0.0, NORMAL, Easing::Linear),
             footer,
+            footer_gap: FOOTER_GAP,
             apps: data.apps.clone(),
             hidden: data.hidden.clone(),
             pinned: data.pinned.clone(),
@@ -253,8 +257,14 @@ impl LauncherPanel {
     fn update_footer(&mut self, engine: &mut TextEngine) {
         let hidden = self.current_row().is_some_and(|row| row.hidden);
         let pinned = self.current_row().is_some_and(|row| row.pinned);
+        let gap = " ".repeat(self.footer_gap);
+        let pad = if self.footer_gap > TIGHT_GAP {
+            "  "
+        } else {
+            " "
+        };
         let text = format!(
-            "↑ ↓  select       ↵  launch       {}  ctrl+p  {}       󰈉  ctrl+h  {}       󰈈  ctrl+shift+h  {}       esc  close",
+            "↑ ↓{pad}select{gap}↵{pad}launch{gap}{}{pad}ctrl+p{pad}{}{gap}󰈉{pad}ctrl+h{pad}{}{gap}󰈈{pad}ctrl+shift+h{pad}{}{gap}esc{pad}close",
             if pinned { "󰐄" } else { "󰐃" },
             if pinned { "unpin" } else { "pin" },
             if hidden { "unhide" } else { "hide" },
@@ -345,6 +355,10 @@ impl LauncherPanel {
             .implicit_height()
             .ceil()
             .max(self.close.implicit_height().ceil());
+        if self.footer.implicit_width() > width && self.footer_gap > TIGHT_GAP {
+            self.footer_gap = TIGHT_GAP;
+            self.update_footer(engine);
+        }
         let footer_h = self.footer.implicit_height().ceil();
         let slots = linear(
             &[
