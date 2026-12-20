@@ -168,7 +168,7 @@ pub const PLAIN: Style = Style {
     decor: false,
     palette: "tokyo-night",
     bar: BarStyle {
-        height: 26.0,
+        height: 28.0,
         top: 0.0,
         side: 0.0,
         radius: 0.0,
@@ -183,7 +183,7 @@ pub const PLAIN: Style = Style {
         anchored_radius: 0.0,
         border: 1.0,
         border_ink: Ink::Line,
-        top: 40.0,
+        top: 50.0,
         dim: 0.5,
     },
     launcher_split: false,

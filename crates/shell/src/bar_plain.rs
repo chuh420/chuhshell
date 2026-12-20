@@ -15,20 +15,20 @@ use crate::{
     theme,
 };
 
-const ITEM: f32 = 20.0;
-const BOX: f32 = 18.0;
-const PAD: f32 = 6.0;
-const INNER: f32 = 5.0;
-const GAP: f32 = 2.0;
-const WORKSPACE_GAP: f32 = 3.0;
-const GROUP: f32 = 9.0;
-const EDGE: f32 = 8.0;
-const MARK: f32 = 13.0;
-const TEXT: f32 = 10.5;
-const MONO: f32 = 9.8;
-const ICON: f32 = 12.0;
-const DOT: f32 = 4.0;
-const TRAY: f32 = 14.0;
+const ITEM: f32 = 23.0;
+const BOX: f32 = 21.0;
+const PAD: f32 = 7.0;
+const INNER: f32 = 6.0;
+const GAP: f32 = 3.0;
+const WORKSPACE_GAP: f32 = 4.0;
+const GROUP: f32 = 10.0;
+const EDGE: f32 = 10.0;
+const MARK: f32 = 14.0;
+const TEXT: f32 = 12.0;
+const MONO: f32 = 11.5;
+const ICON: f32 = 17.0;
+const DOT: f32 = 5.0;
+const TRAY: f32 = 16.0;
 
 #[derive(Clone, Debug, PartialEq)]
 enum Slot {

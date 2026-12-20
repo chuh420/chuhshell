@@ -24,9 +24,9 @@ const INSET: f32 = 26.0;
 const ISLAND_RADIUS: f32 = 22.0;
 const CACHE_BUFFER: f32 = 320.0;
 const FOOTER_GAP: usize = 7;
-const PLAIN_INSET: f32 = 8.0;
-const PLAIN_FOOTER: f32 = 32.0;
-const PLAIN_TEXT: f32 = 10.0;
+const PLAIN_INSET: f32 = 10.0;
+const PLAIN_FOOTER: f32 = 38.0;
+const PLAIN_TEXT: f32 = 12.0;
 
 fn plain() -> bool {
     crate::style::current().surfaces == crate::style::Surfaces::Plain

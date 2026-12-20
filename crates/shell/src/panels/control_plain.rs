@@ -10,26 +10,26 @@ use ui::{
 use super::{PanelAction, PanelData, TooltipSpot, VpnAction};
 use crate::{theme, vpnctl::VpnState};
 
-pub const WIDTH: f64 = 480.0;
-pub const HEIGHT: f64 = 445.0;
+pub const WIDTH: f64 = 520.0;
+pub const HEIGHT: f64 = 535.0;
 
-const HEADER: f32 = 36.0;
-const FOOTER: f32 = 42.0;
-const PAD: f32 = 13.0;
-const GAP: f32 = 6.5;
-const SECTION: f32 = 13.0;
-const TILE: f32 = 56.0;
-const TILE_PAD: f32 = 10.0;
-const LEVEL: f32 = 30.0;
-const KNOB: f32 = 10.0;
-const MEDIA: f32 = 52.0;
-const ART: f32 = 36.0;
-const STATS: f32 = 42.0;
-const BUTTON: f32 = 30.0;
-const TEXT: f32 = 10.7;
-const SMALL: f32 = 9.0;
-const ICON: f32 = 13.0;
-const DOT: f32 = 4.0;
+const HEADER: f32 = 44.0;
+const FOOTER: f32 = 50.0;
+const PAD: f32 = 16.0;
+const GAP: f32 = 8.0;
+const SECTION: f32 = 16.0;
+const TILE: f32 = 70.0;
+const TILE_PAD: f32 = 12.0;
+const LEVEL: f32 = 36.0;
+const KNOB: f32 = 12.0;
+const MEDIA: f32 = 64.0;
+const ART: f32 = 46.0;
+const STATS: f32 = 52.0;
+const BUTTON: f32 = 36.0;
+const TEXT: f32 = 13.0;
+const SMALL: f32 = 11.0;
+const ICON: f32 = 17.0;
+const DOT: f32 = 5.0;
 
 fn spec(text: &str, family: &str, size: f32, color: Color) -> TextSpec {
     TextSpec::plain(text, family, size, color)
