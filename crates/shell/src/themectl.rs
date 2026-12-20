@@ -121,6 +121,7 @@ pub fn load_initial() -> (Settings, String) {
         log::warn!("theme link: {err}");
     }
     load_palette(settings.mode, &palette);
+    write_style_files(crate::style::current(), settings.mode, true);
     (settings, palette)
 }
 
@@ -147,6 +148,25 @@ fn reload(mode: Mode) {
     {
         log::warn!("theme_changed hook: {err}");
     }
+}
+
+pub fn write_style_files(style: crate::style::Style, mode: Mode, hook: bool) {
+    std::thread::spawn(move || {
+        if style.apps.terminal_font == Some(crate::decor::PIXEL_FAMILY)
+            && let Err(err) =
+                services::style_files::install_font("unscii-16.otf", crate::decor::PIXEL_FONT)
+        {
+            log::warn!("pixel font: {err}");
+        }
+        match services::style_files::write(&crate::style::app_files(&style)) {
+            Ok(changed) => {
+                if changed && hook {
+                    reload(mode);
+                }
+            }
+            Err(err) => log::warn!("style files: {err}"),
+        }
+    });
 }
 
 impl App {
@@ -334,6 +354,7 @@ impl App {
             return Ok(());
         }
         self.save_theme_settings();
+        write_style_files(style, self.theme.mode, true);
         self.restyle();
         Ok(())
     }

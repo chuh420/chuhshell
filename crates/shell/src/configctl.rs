@@ -165,6 +165,7 @@ impl App {
         let restyled = previous.theme.style != next.theme.style && crate::style::select(&next);
         if restyled {
             self.save_style();
+            crate::themectl::write_style_files(crate::style::current(), self.theme.mode, true);
         }
         let changes = crate::theme::apply_config(&next);
         let walls_moved = previous.general.wallpapers_dir != next.general.wallpapers_dir;

@@ -14,6 +14,7 @@ pub mod notifications;
 pub mod oneshot;
 pub mod programs;
 pub mod session;
+pub mod style_files;
 pub mod system;
 pub mod theme;
 pub mod tray;

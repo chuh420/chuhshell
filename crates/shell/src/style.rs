@@ -46,6 +46,20 @@ pub struct CardStyle {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AppStyle {
+    pub rounding: u32,
+    pub gaps_in: u32,
+    pub gaps_out: u32,
+    pub border: u32,
+    pub shadow: bool,
+    pub shadow_range: u32,
+    pub shadow_sharp: bool,
+    pub shadow_color: u32,
+    pub blur: bool,
+    pub terminal_font: Option<&'static str>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Style {
     pub name: &'static str,
     pub label: &'static str,
@@ -57,6 +71,7 @@ pub struct Style {
     pub card: CardStyle,
     pub launcher_split: bool,
     pub reveal: Reveal,
+    pub apps: AppStyle,
 }
 
 pub const INK: Style = Style {
@@ -105,6 +120,18 @@ pub const INK: Style = Style {
     },
     launcher_split: true,
     reveal: Reveal::Grow,
+    apps: AppStyle {
+        rounding: 14,
+        gaps_in: 6,
+        gaps_out: 14,
+        border: 2,
+        shadow: true,
+        shadow_range: 18,
+        shadow_sharp: false,
+        shadow_color: 0x5514_1414,
+        blur: true,
+        terminal_font: None,
+    },
 };
 
 pub const PLAIN: Style = Style {
@@ -153,6 +180,18 @@ pub const PLAIN: Style = Style {
     },
     launcher_split: false,
     reveal: Reveal::Fade,
+    apps: AppStyle {
+        rounding: 0,
+        gaps_in: 4,
+        gaps_out: 8,
+        border: 2,
+        shadow: false,
+        shadow_range: 0,
+        shadow_sharp: false,
+        shadow_color: 0x5514_1414,
+        blur: false,
+        terminal_font: None,
+    },
 };
 
 pub const PIXEL: Style = Style {
@@ -204,6 +243,18 @@ pub const PIXEL: Style = Style {
     },
     launcher_split: true,
     reveal: Reveal::Grow,
+    apps: AppStyle {
+        rounding: 0,
+        gaps_in: 6,
+        gaps_out: 12,
+        border: 3,
+        shadow: true,
+        shadow_range: 6,
+        shadow_sharp: true,
+        shadow_color: 0xcc0d_0d0d,
+        blur: false,
+        terminal_font: Some(crate::decor::PIXEL_FAMILY),
+    },
 };
 
 pub const BUILTIN: &[Style] = &[INK, PLAIN, PIXEL];
@@ -262,6 +313,37 @@ pub fn ink(ink: Ink) -> ui::Color {
     }
 }
 
+pub fn hyprland_lua(apps: &AppStyle) -> String {
+    format!(
+        "return {{\n    rounding = {},\n    gaps_in = {},\n    gaps_out = {},\n    border_size = {},\n    shadow = {{ enabled = {}, range = {}, sharp = {}, color = 0x{:08x} }},\n    blur = {},\n}}\n",
+        apps.rounding,
+        apps.gaps_in,
+        apps.gaps_out,
+        apps.border,
+        apps.shadow,
+        apps.shadow_range,
+        apps.shadow_sharp,
+        apps.shadow_color,
+        apps.blur,
+    )
+}
+
+pub fn kitty_conf(apps: &AppStyle) -> String {
+    match apps.terminal_font {
+        Some(font) => format!(
+            "font_family {font}\nbold_font {font}\nitalic_font {font}\nbold_italic_font {font}\n"
+        ),
+        None => String::new(),
+    }
+}
+
+pub fn app_files(style: &Style) -> Vec<(&'static str, String)> {
+    vec![
+        ("hyprland.lua", hyprland_lua(&style.apps)),
+        ("kitty.conf", kitty_conf(&style.apps)),
+    ]
+}
+
 pub fn decor() -> bool {
     current().decor
 }
@@ -279,6 +361,20 @@ mod tests {
         }
         assert!(builtin(DEFAULT).is_some());
         assert!(builtin("nope").is_none());
+    }
+
+    #[test]
+    fn app_files_render_tokens() {
+        let lua = hyprland_lua(&INK.apps);
+        assert!(lua.contains("rounding = 14,"));
+        assert!(lua.contains(
+            "shadow = { enabled = true, range = 18, sharp = false, color = 0x55141414 },"
+        ));
+        assert!(lua.contains("blur = true,"));
+        assert!(hyprland_lua(&PLAIN.apps).contains("rounding = 0,"));
+        assert_eq!(kitty_conf(&INK.apps), "");
+        assert!(kitty_conf(&PIXEL.apps).starts_with("font_family unscii\n"));
+        assert_eq!(app_files(&PIXEL).len(), 2);
     }
 
     #[test]
