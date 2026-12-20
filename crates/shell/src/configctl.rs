@@ -70,7 +70,7 @@ pub fn startup() -> Option<String> {
             (Config::default(), Some(err))
         }
     };
-    crate::style::select(&config);
+    crate::style::select_initial(services::theme::read_settings().style.as_deref(), &config);
     crate::theme::apply_config(&config);
     config::set(config);
     error
@@ -163,6 +163,9 @@ impl App {
         }
         log::info!("config reloaded");
         let restyled = previous.theme.style != next.theme.style && crate::style::select(&next);
+        if restyled {
+            self.save_style();
+        }
         let changes = crate::theme::apply_config(&next);
         let walls_moved = previous.general.wallpapers_dir != next.general.wallpapers_dir;
         let pinned_changed = previous.launcher.pinned != next.launcher.pinned;

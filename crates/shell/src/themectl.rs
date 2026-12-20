@@ -36,6 +36,7 @@ impl ThemeCtl {
             mode: self.mode,
             scheme: self.scheme,
             palette: Some(self.palette.clone()),
+            style: Some(crate::style::current().name.to_string()),
         }
     }
 }
@@ -214,6 +215,10 @@ impl App {
         }
     }
 
+    pub fn save_style(&self) {
+        self.save_theme_settings();
+    }
+
     pub fn set_theme_scheme(&mut self, scheme: &'static str) {
         if self.theme.scheme == scheme {
             return;
@@ -318,6 +323,34 @@ impl App {
         self.sync();
     }
 
+    pub fn set_style(&mut self, name: &str) -> Result<(), String> {
+        let Some(style) = crate::style::builtin(name) else {
+            return Err(format!(
+                "unknown style: {name} (one of {})",
+                crate::style::names().join(", ")
+            ));
+        };
+        if !crate::style::set_current(style) {
+            return Ok(());
+        }
+        self.save_theme_settings();
+        self.restyle();
+        Ok(())
+    }
+
+    pub fn restyle(&mut self) {
+        let changes = crate::theme::apply_config(&config::current());
+        if changes.fonts {
+            self.engine = crate::theme::text_engine();
+        }
+        let panel = self.state.panel.clone();
+        self.rebuild_surfaces();
+        if !panel.is_empty() {
+            self.state.panel = panel;
+            self.sync();
+        }
+    }
+
     fn apply_palette(&mut self) {
         if load_palette(self.theme.mode, &self.theme.palette) {
             self.retheme();
@@ -335,6 +368,7 @@ mod tests {
             mode: Mode::Auto,
             scheme: "vibrant",
             palette: None,
+            style: None,
         };
         let mut config = Config::default();
         assert_eq!(settings_from_config(saved.clone(), &config, true), saved);

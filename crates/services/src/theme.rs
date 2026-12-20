@@ -57,6 +57,7 @@ pub struct Settings {
     pub mode: Mode,
     pub scheme: &'static str,
     pub palette: Option<String>,
+    pub style: Option<String>,
 }
 
 impl Default for Settings {
@@ -65,6 +66,7 @@ impl Default for Settings {
             mode: Mode::Static,
             scheme: DEFAULT_SCHEME,
             palette: None,
+            style: None,
         }
     }
 }
@@ -141,6 +143,9 @@ fn parse_settings(text: &str) -> Settings {
         palette: field("palette")
             .filter(|name| !name.is_empty())
             .map(str::to_string),
+        style: field("style")
+            .filter(|name| !name.is_empty())
+            .map(str::to_string),
     }
 }
 
@@ -164,6 +169,9 @@ pub fn write_settings(settings: &Settings) -> io::Result<()> {
     let mut value = serde_json::json!({ "mode": settings.mode.name(), "scheme": settings.scheme });
     if let Some(palette) = &settings.palette {
         value["palette"] = serde_json::Value::String(palette.clone());
+    }
+    if let Some(style) = &settings.style {
+        value["style"] = serde_json::Value::String(style.clone());
     }
     let text = value.to_string() + "\n";
     write_atomic(&path, &text)
@@ -583,6 +591,11 @@ mod tests {
         let saved = parse_settings(r#"{"mode": "static", "scheme": "content", "palette": "nord"}"#);
         assert_eq!(saved.palette.as_deref(), Some("nord"));
         assert_eq!(parse_settings(r#"{"palette": ""}"#).palette, None);
+        assert_eq!(
+            parse_settings(r#"{"style": "pixel"}"#).style.as_deref(),
+            Some("pixel")
+        );
+        assert_eq!(parse_settings(r#"{"style": ""}"#).style, None);
     }
 
     #[test]

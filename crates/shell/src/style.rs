@@ -124,6 +124,26 @@ pub fn builtin(name: &str) -> Option<Style> {
     BUILTIN.iter().copied().find(|style| style.name == name)
 }
 
+pub fn names() -> Vec<&'static str> {
+    BUILTIN.iter().map(|style| style.name).collect()
+}
+
+pub fn next(name: &str) -> &'static str {
+    let names = names();
+    let index = names.iter().position(|other| *other == name).unwrap_or(0);
+    names
+        .get((index + 1) % names.len().max(1))
+        .copied()
+        .unwrap_or(DEFAULT)
+}
+
+pub fn select_initial(saved: Option<&str>, config: &config::Config) -> bool {
+    match saved.and_then(builtin) {
+        Some(style) => set_current(style),
+        None => select(config),
+    }
+}
+
 pub fn select(config: &config::Config) -> bool {
     let name = config.theme.style.as_deref().unwrap_or(DEFAULT);
     let style = builtin(name).unwrap_or_else(|| {
@@ -149,7 +169,7 @@ mod tests {
 
     #[test]
     fn builtin_names_are_unique_and_known() {
-        let names: Vec<&str> = BUILTIN.iter().map(|style| style.name).collect();
+        let names = names();
         for name in &names {
             assert_eq!(names.iter().filter(|other| *other == name).count(), 1);
             assert!(builtin(name).is_some());
@@ -166,5 +186,7 @@ mod tests {
         config.theme.style = Some("nope".into());
         assert!(!select(&config));
         assert_eq!(current().name, "ink");
+        assert!(!select_initial(Some("nope"), &config));
+        assert!(!select_initial(Some("ink"), &config));
     }
 }

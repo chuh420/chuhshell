@@ -832,6 +832,17 @@ impl App {
                         self.set_theme_scheme(scheme);
                         return Reply::Ok(String::new());
                     }
+                    Some("style") => {
+                        let name = match args.get(2).map(String::as_str) {
+                            None => return Reply::Ok(crate::style::current().name.to_string()),
+                            Some("next") => crate::style::next(crate::style::current().name),
+                            Some(name) => name,
+                        };
+                        return match self.set_style(name) {
+                            Ok(()) => Reply::Ok(String::new()),
+                            Err(err) => Reply::Error(err),
+                        };
+                    }
                     Some("palette") => {
                         let Some(name) = args.get(2) else {
                             return Reply::Ok(self.theme.palette.clone());
@@ -893,6 +904,7 @@ impl App {
             "theme": self.theme.mode.name(),
             "themeScheme": self.theme.scheme,
             "themePalette": self.theme.palette,
+            "themeStyle": crate::style::current().name,
         })
         .to_string()
     }
@@ -967,6 +979,7 @@ impl App {
             theme_available: self.theme.available,
             theme_scheme: self.theme.scheme,
             theme_palette: self.theme.palette.clone(),
+            theme_style: crate::style::current().name,
             theme_auto_preview: self.theme.auto_preview,
             dnd: self.state.dnd,
             notifications: self.notes.list.clone(),
@@ -1146,6 +1159,11 @@ impl App {
                     log::warn!("theme: {err}");
                 }
                 self.sync();
+            }
+            PanelAction::ThemeStyle(name) => {
+                if let Err(err) = self.set_style(name) {
+                    log::warn!("style: {err}");
+                }
             }
             PanelAction::ThemePalette(name) => {
                 if let Err(err) = self.set_theme_palette(&name) {

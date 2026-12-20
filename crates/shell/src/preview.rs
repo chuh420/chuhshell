@@ -100,6 +100,7 @@ fn panel_data() -> PanelData {
         theme_available: true,
         theme_scheme: "tonal-spot",
         theme_palette: "gruvbox".into(),
+        theme_style: crate::style::current().name,
         cursors: std::sync::Arc::new(crate::cursorctl::CursorData {
             items: [
                 "Bibata-Modern-Classic",

@@ -293,6 +293,9 @@ pub struct ThemesPanel {
     palettes: Vec<PaletteTile>,
     scheme_label: Label,
     schemes: Vec<(&'static str, Chip)>,
+    style_label: Label,
+    styles: Vec<(&'static str, Chip)>,
+    style: &'static str,
     cursor_title: Label,
     size_label: Label,
     size: Chip,
@@ -399,6 +402,14 @@ impl ThemesPanel {
                 (*scheme, chip)
             })
             .collect();
+        let style_label = label(tree, engine, root, "style", 11.0, theme::muted());
+        let styles = crate::style::names()
+            .into_iter()
+            .map(|name| {
+                let chip = chip(tree, input, engine, root, name, theme::muted(), false, None);
+                (name, chip)
+            })
+            .collect();
         let cursor_title = label(tree, engine, root, "cursor", 13.0, theme::text());
         let size_label = label(tree, engine, root, "size", 11.0, theme::muted());
         let size = text_chip(tree, input, engine, "24 px");
@@ -429,6 +440,9 @@ impl ThemesPanel {
             palettes,
             scheme_label,
             schemes,
+            style_label,
+            styles,
+            style: data.theme_style,
             cursor_title,
             size_label,
             size,
@@ -478,6 +492,7 @@ impl ThemesPanel {
             self.animation.area,
         ];
         areas.extend(self.schemes.iter().map(|(_, chip)| chip.area));
+        areas.extend(self.styles.iter().map(|(_, chip)| chip.area));
         areas.extend(self.palettes.iter().map(|tile| tile.base.area));
         areas.extend(self.grid.areas());
         areas.extend(self.cursor_tiles.iter().map(|tile| tile.base.area));
@@ -570,6 +585,15 @@ impl ThemesPanel {
                 (false, false) => theme::muted(),
             });
         }
+        for (name, chip) in &mut self.styles {
+            let active = *name == self.style;
+            chip.selected = active;
+            chip.jump_ink(if active {
+                theme::green()
+            } else {
+                theme::muted()
+            });
+        }
         let size = format!("{} px", self.cursors.size);
         self.size.set_label(engine, &size, 12.0);
         let colored = self.cursors.colors;
@@ -606,7 +630,9 @@ impl ThemesPanel {
     ) {
         let changed = self.palette != data.theme_palette
             || self.auto != data.theme_auto
-            || self.scheme != data.theme_scheme;
+            || self.scheme != data.theme_scheme
+            || self.style != data.theme_style;
+        self.style = data.theme_style;
         self.palette = data.theme_palette.clone();
         self.auto = data.theme_auto;
         self.scheme = data.theme_scheme;
@@ -748,6 +774,14 @@ impl ThemesPanel {
         place_label(tree, &mut self.colors_title, 0.0, colors_row, cw);
         let hw = self.colors_hint.implicit_width();
         place_label(tree, &mut self.colors_hint, cw + 10.0, colors_row, hw);
+        let mut x = width;
+        for (_, chip) in self.styles.iter_mut().rev() {
+            x -= chip.implicit_width().ceil();
+            place_chip(tree, chip, x, colors_row);
+            x -= 4.0;
+        }
+        let lw = self.style_label.implicit_width();
+        place_label(tree, &mut self.style_label, x - 4.0 - lw, colors_row, lw);
 
         let tile_w = (width - GAP * (PALETTE_COLUMNS as f32 - 1.0)) / PALETTE_COLUMNS as f32;
         let base_y = slots[2].pos + SECTION_GAP / 2.0;
@@ -880,7 +914,7 @@ impl ThemesPanel {
             chip.sync(now, input);
             running |= chip.tick(tree, now);
         }
-        for (_, chip) in &mut self.schemes {
+        for (_, chip) in self.schemes.iter_mut().chain(self.styles.iter_mut()) {
             chip.sync(now, input);
             running |= chip.tick(tree, now);
         }
@@ -937,6 +971,10 @@ impl ThemesPanel {
                         actions.push(PanelAction::CursorColors);
                     } else if area == self.animation.area && services::compositor::is_hyprland() {
                         actions.push(PanelAction::CursorAnimation);
+                    } else if let Some((name, _)) =
+                        self.styles.iter().find(|(_, chip)| chip.area == area)
+                    {
+                        actions.push(PanelAction::ThemeStyle(name));
                     } else if let Some((scheme, _)) =
                         self.schemes.iter().find(|(_, chip)| chip.area == area)
                     {
