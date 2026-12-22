@@ -11,14 +11,14 @@ use super::{PanelAction, PanelData, TooltipSpot, VpnAction};
 use crate::{theme, vpnctl::VpnState};
 
 pub const WIDTH: f64 = 520.0;
-pub const HEIGHT: f64 = 535.0;
+pub const HEIGHT: f64 = 550.0;
 
 const HEADER: f32 = 44.0;
 const FOOTER: f32 = 50.0;
 const PAD: f32 = 16.0;
 const GAP: f32 = 8.0;
 const SECTION: f32 = 16.0;
-const TILE: f32 = 70.0;
+const TILE: f32 = 76.0;
 const TILE_PAD: f32 = 12.0;
 const LEVEL: f32 = 36.0;
 const KNOB: f32 = 12.0;
@@ -38,7 +38,7 @@ fn spec(text: &str, family: &str, size: f32, color: Color) -> TextSpec {
 fn strong(text: &str, color: Color) -> TextSpec {
     let mut spec = spec(text, theme::font(), TEXT, color);
     if let Some(span) = spec.spans.first_mut() {
-        span.weight = Weight::DemiBold;
+        span.weight = Weight::Medium;
     }
     spec
 }
@@ -196,12 +196,12 @@ impl Tile {
         let root = rect(tree, parent, Color::TRANSPARENT);
         let area = area(input, root);
         let (glyph, name) = match kind {
-            Switch::Wifi => ("󰤨", "Wi-Fi"),
-            Switch::Bluetooth => ("󰂯", "Bluetooth"),
-            Switch::Vpn => ("󰦝", "VPN"),
-            Switch::Awake => ("󰅶", "Keep awake"),
-            Switch::Dnd => ("󰂛", "Do not disturb"),
-            Switch::Mic => ("󰍬", "Microphone"),
+            Switch::Wifi => ("󰤨", "wi-fi"),
+            Switch::Bluetooth => ("󰂯", "bluetooth"),
+            Switch::Vpn => ("󰦝", "vpn"),
+            Switch::Awake => ("󰅶", "keep awake"),
+            Switch::Dnd => ("󰂛", "do not disturb"),
+            Switch::Mic => ("󰍬", "microphone"),
         };
         let icon = Label::new(
             tree,
@@ -403,8 +403,8 @@ impl Level {
         let fill = rect(tree, root, theme::text());
         let knob = rect(tree, root, theme::text());
         let (name, hint) = match kind {
-            Kind::Volume => ("Volume", "XF86AudioRaiseVolume / XF86AudioLowerVolume"),
-            Kind::Brightness => ("Brightness", "XF86MonBrightnessUp / XF86MonBrightnessDown"),
+            Kind::Volume => ("volume", "XF86AudioRaiseVolume / XF86AudioLowerVolume"),
+            Kind::Brightness => ("brightness", "XF86MonBrightnessUp / XF86MonBrightnessDown"),
         };
         let name = Label::new(
             tree,
@@ -726,7 +726,7 @@ impl PlainControl {
         data: &PanelData,
     ) -> Self {
         let root = tree.add(parent, Node::new(0.0, 0.0, 0.0, 0.0));
-        let title = Label::new(tree, engine, root, strong("Control", theme::text()));
+        let title = Label::new(tree, engine, root, strong("control", theme::text()));
         let clock = Label::new(
             tree,
             engine,
@@ -749,7 +749,7 @@ impl PlainControl {
         let volume = Level::new(tree, input, engine, root, Kind::Volume);
         let brightness = Level::new(tree, input, engine, root, Kind::Brightness);
         let media = Media::new(tree, input, engine, root);
-        let stats = ["CPU", "Memory", "Battery"]
+        let stats = ["cpu", "memory", "battery"]
             .into_iter()
             .map(|caption| Stat {
                 caption: Label::new(
@@ -904,8 +904,14 @@ impl PlainControl {
         let shown: Vec<usize> = (0..self.tiles.len())
             .filter(|index| self.tiles[*index].shown)
             .collect();
-        let tile_w = (inner - GAP * 2.0) / 3.0;
+        let full_rows = shown.len() / 3 * 3;
         for (slot, index) in shown.iter().enumerate() {
+            let columns = if slot < full_rows {
+                3
+            } else {
+                shown.len() - full_rows
+            };
+            let tile_w = (inner - GAP * (columns as f32 - 1.0)) / columns as f32;
             let column = (slot % 3) as f32;
             let row = (slot / 3) as f32;
             self.tiles[*index].place(

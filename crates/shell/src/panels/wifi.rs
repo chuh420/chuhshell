@@ -146,7 +146,7 @@ fn input_box(
     password: bool,
     placeholder: Option<&str>,
 ) -> InputBox {
-    let frame = rect(tree, parent, theme::surface(), 8.0);
+    let frame = rect(tree, parent, super::kit::well(), 8.0);
     set_border(tree, frame, theme::green(), 1.0);
     let placeholder =
         placeholder.map(|text| label(tree, engine, frame, text, 12.0, theme::muted()));
@@ -213,7 +213,7 @@ impl WifiPanel {
             None,
         );
         let status = label(tree, engine, root, "", 12.0, theme::muted());
-        let card = rect(tree, root, theme::surface(), 14.0);
+        let card = super::kit::card(tree, root, 14.0);
         let card_icon = icon_label(tree, engine, card, "󰤨", 16.0, theme::green());
         let band = label(tree, engine, card, "", 12.0, theme::text());
         let rssi = label(tree, engine, card, "", 11.0, theme::green());

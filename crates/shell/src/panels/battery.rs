@@ -197,7 +197,7 @@ impl BatteryPanel {
             })
             .collect();
         let graph = |tree: &mut Tree, engine: &mut TextEngine, name: &str, color| {
-            let card = rect(tree, root, theme::surface(), 12.0);
+            let card = super::kit::card(tree, root, 12.0);
             Graph {
                 card,
                 title: label(

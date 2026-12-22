@@ -78,6 +78,7 @@ pub struct Style {
     pub launcher_split: bool,
     pub reveal: Reveal,
     pub surfaces: Surfaces,
+    pub accents: Accents,
     pub apps: AppStyle,
 }
 
@@ -93,6 +94,8 @@ pub const INK: Style = Style {
             speed: 1.0,
             overshoot: true,
             steps: 0,
+            cascade: true,
+            press: true,
         },
         antialias: true,
         pixel: 1,
@@ -128,6 +131,7 @@ pub const INK: Style = Style {
     launcher_split: true,
     reveal: Reveal::Grow,
     surfaces: Surfaces::Ink,
+    accents: Accents::Palette,
     apps: AppStyle {
         rounding: 14,
         gaps_in: 6,
@@ -151,9 +155,11 @@ pub const PLAIN: Style = Style {
         shadow: ShadowStyle::None,
         ripple: false,
         motion: Motion {
-            speed: 0.7,
+            speed: 0.6,
             overshoot: false,
             steps: 0,
+            cascade: false,
+            press: false,
         },
         antialias: true,
         pixel: 1,
@@ -161,7 +167,7 @@ pub const PLAIN: Style = Style {
         text_family: None,
     },
     fonts: Fonts {
-        ui: "Adwaita Sans",
+        ui: "JetBrains Mono",
         icons: "JetBrainsMono Nerd Font Mono",
         icon_fallback: "JetBrainsMonoNL Nerd Font",
     },
@@ -187,8 +193,9 @@ pub const PLAIN: Style = Style {
         dim: 0.5,
     },
     launcher_split: false,
-    reveal: Reveal::Fade,
+    reveal: Reveal::Rule,
     surfaces: Surfaces::Plain,
+    accents: Accents::Mono,
     apps: AppStyle {
         rounding: 0,
         gaps_in: 4,

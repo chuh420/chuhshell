@@ -142,7 +142,11 @@ impl LauncherPanel {
             tree,
             engine,
             list.view,
-            "No results found",
+            if plain() {
+                "no results"
+            } else {
+                "No results found"
+            },
             12.0,
             theme::muted(),
         );
@@ -275,11 +279,11 @@ impl LauncherPanel {
             let mut spec = TextSpec::plain("", crate::theme::font(), PLAIN_TEXT, theme::muted());
             spec.spans.clear();
             for (key, word) in [
-                ("↑↓", "Move"),
-                ("↵", "Open"),
-                ("Ctrl P", if pinned { "Unpin" } else { "Pin" }),
-                ("Ctrl H", if hidden { "Unhide" } else { "Hide" }),
-                ("Esc", "Close"),
+                ("↑↓", "move"),
+                ("↵", "open"),
+                ("ctrl p", if pinned { "unpin" } else { "pin" }),
+                ("ctrl h", if hidden { "unhide" } else { "hide" }),
+                ("esc", "close"),
             ] {
                 let mut key_span = ui::Span::new(key, crate::theme::icons(), PLAIN_TEXT - 0.5);
                 key_span.color = Some(theme::text());
@@ -450,7 +454,7 @@ impl LauncherPanel {
         tree.set_size(self.inner, inner_w, inner_h + PLAIN_FOOTER);
         let count = self.rows.len();
         let caption = TextSpec::plain(
-            format!("Applications · {count}"),
+            format!("applications · {count}"),
             crate::theme::font(),
             PLAIN_TEXT - 1.0,
             theme::muted(),

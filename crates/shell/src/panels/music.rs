@@ -9,7 +9,7 @@ use ui::{
 
 use super::{
     PanelAction, PanelData, TooltipSpot,
-    kit::{chip, label, rect},
+    kit::{chip, label},
 };
 use crate::musicctl::{COVER, MusicCommand};
 use crate::theme;
@@ -90,7 +90,7 @@ impl MusicPanel {
         );
         let artist = label(tree, engine, root, "", 12.5, theme::text());
         let album = label(tree, engine, root, "", 11.0, theme::muted());
-        let lyric_card = rect(tree, root, theme::surface(), 12.0);
+        let lyric_card = super::kit::card(tree, root, 12.0);
         let lyric = Label::new(
             tree,
             engine,

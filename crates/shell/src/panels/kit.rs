@@ -8,11 +8,17 @@ use ui::{
 
 use crate::theme::{self};
 
+fn plain() -> bool {
+    crate::style::current().surfaces == crate::style::Surfaces::Plain
+}
+
 pub fn chip_style() -> ChipStyle {
     ChipStyle {
         family: crate::theme::icons(),
         hover: theme::elevated(),
         rest: theme::surface(),
+        border: Color::TRANSPARENT,
+        selected: None,
     }
 }
 
@@ -42,6 +48,18 @@ pub fn title(
     text: &str,
     kanji: &str,
 ) -> Label {
+    if plain() {
+        let mut name = ui::Span::new(text.to_lowercase(), crate::theme::font(), 15.0);
+        name.weight = ui::Weight::Medium;
+        let spec = TextSpec {
+            spans: vec![name],
+            color: theme::text(),
+            elide_width: None,
+            wrap_width: None,
+            max_lines: None,
+        };
+        return Label::new(tree, engine, parent, spec);
+    }
     let mut icon = ui::Span::new(glyph, crate::theme::icons(), 17.0);
     icon.color = Some(theme::green());
     let mut name = ui::Span::new(format!("  {text}"), crate::theme::font(), 18.0);
@@ -73,6 +91,11 @@ pub fn plate(tree: &mut Tree, parent: NodeId) -> NodeId {
 }
 
 pub fn place_plate(tree: &mut Tree, node: NodeId, top: f32, bottom: f32, width: f32) {
+    if plain() {
+        tree.set_pos(node, 0.0, (top - PLATE).round());
+        tree.set_size(node, width, 1.0);
+        return;
+    }
     tree.set_pos(node, -PLATE, top - PLATE);
     tree.set_size(
         node,

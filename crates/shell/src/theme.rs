@@ -587,11 +587,11 @@ pub fn muted() -> Color {
 }
 
 pub fn green() -> Color {
-    palette().green
+    accent(palette().green)
 }
 
 pub fn yellow() -> Color {
-    palette().yellow
+    accent(palette().yellow)
 }
 
 pub fn red() -> Color {
@@ -599,7 +599,7 @@ pub fn red() -> Color {
 }
 
 pub fn blue() -> Color {
-    palette().blue
+    accent(palette().blue)
 }
 
 #[cfg(test)]

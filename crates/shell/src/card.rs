@@ -19,6 +19,8 @@ fn chip_style() -> ChipStyle {
         family: crate::theme::icons(),
         hover: theme::elevated(),
         rest: ui::Color::TRANSPARENT,
+        border: ui::Color::TRANSPARENT,
+        selected: None,
     }
 }
 

@@ -202,7 +202,7 @@ impl VpnPanel {
             None,
         );
         let status = label(tree, engine, root, "", 12.0, theme::muted());
-        let card = rect(tree, root, theme::surface(), 14.0);
+        let card = super::kit::card(tree, root, 14.0);
         let card_icon = icon_label(tree, engine, card, "󰒙", 18.0, theme::muted());
         let place = label(tree, engine, card, "", 13.0, theme::text());
         let load = label(tree, engine, card, "", 11.0, theme::green());
@@ -281,7 +281,7 @@ impl VpnPanel {
         );
         let mut sort_chip = chip(tree, input, engine, root, "a–z", theme::text(), false, None);
         sort_chip.shortcut = "sort by name or by speed".into();
-        let search_frame = rect(tree, root, theme::surface(), 8.0);
+        let search_frame = rect(tree, root, super::kit::well(), 8.0);
         set_border(tree, search_frame, theme::line(), 1.0);
         let placeholder = label(
             tree,

@@ -114,7 +114,7 @@ impl SystemPanel {
         let plate = super::kit::plate(tree, root);
         let uptime = label(tree, engine, root, "", 12.0, theme::green());
         let card = |tree: &mut Tree, engine: &mut TextEngine, cpu: bool| {
-            let root = rect(tree, root, theme::surface(), 14.0);
+            let root = super::kit::card(tree, root, 14.0);
             let color = if cpu { theme::green() } else { theme::blue() };
             let mut value_spec = TextSpec::plain("", crate::theme::font(), 24.0, theme::text());
             if let Some(span) = value_spec.spans.first_mut() {

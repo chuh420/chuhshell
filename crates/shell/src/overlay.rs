@@ -49,6 +49,10 @@ const SPLIT: [&str; 1] = ["launcher"];
 const DROP_MS: Millis = 420.0;
 const FADE_MS: Millis = 160.0;
 const FADE_SHIFT: f32 = 10.0;
+const RULE_OPEN_MS: Millis = 440.0;
+const RULE_CLOSE_MS: Millis = 200.0;
+const RULE_SPLIT: f64 = 0.4;
+const RULE_THICK: f32 = 1.5;
 const MARGIN: f32 = 60.0;
 const MEDIA_EXTRA: f64 = 100.0;
 const SEED: f32 = 56.0;
@@ -945,6 +949,18 @@ impl Overlay {
             tree.set_fill(self.card, Color::TRANSPARENT);
             tree.set_border(self.card, Color::TRANSPARENT, 0.0);
             tree.set_shadow(self.card, None);
+        } else if rule && body <= 0.0 {
+            tree.set_fill(self.card, theme::text());
+            tree.set_border(self.card, Color::TRANSPARENT, 0.0);
+            tree.set_shadow(self.card, None);
+        } else if rule {
+            tree.set_fill(self.card, theme::bg());
+            tree.set_border(
+                self.card,
+                theme::text().lerp(crate::style::ink(card_style.border_ink), body),
+                card_style.border,
+            );
+            tree.set_shadow(self.card, None);
         } else {
             tree.set_fill(self.card, theme::bg());
             tree.set_border(
@@ -969,7 +985,12 @@ impl Overlay {
         let ch = h - margin * 2.0;
         tree.set_pos(self.content, margin - shift, margin);
         tree.set_size(self.content, cw, ch);
-        tree.set_opacity(self.content, self.content_opacity.value());
+        let reveal_opacity = if rule {
+            (body * 1.6).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        tree.set_opacity(self.content, self.content_opacity.value() * reveal_opacity);
         let cascade = self.cascade.value();
         let roots = tree
             .get(self.content)

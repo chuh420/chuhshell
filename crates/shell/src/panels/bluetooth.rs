@@ -224,7 +224,7 @@ impl BluetoothPanel {
         let empty = label(tree, engine, flick.view, "", 12.0, theme::muted());
         let prompt_title = label(tree, engine, root, "", 12.0, theme::text());
         let prompt_mode = label(tree, engine, root, "", 12.0, theme::green());
-        let pin_frame = rect(tree, root, theme::surface(), 8.0);
+        let pin_frame = rect(tree, root, super::kit::well(), 8.0);
         set_border(tree, pin_frame, theme::line(), 1.0);
         let pin_placeholder = label(tree, engine, pin_frame, "PIN", 12.0, theme::muted());
         let pin = TextField::new(

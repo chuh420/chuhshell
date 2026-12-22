@@ -48,7 +48,7 @@ impl SearchBox {
         animate_icon: bool,
         now: Millis,
     ) -> Self {
-        let rect = rect(tree, parent, theme::surface(), 12.0);
+        let rect = rect(tree, parent, super::kit::well(), 12.0);
         set_border(tree, rect, theme::line(), 1.0);
         let icon = icon_label(tree, engine, rect, glyph, 18.0, theme::muted());
         let placeholder = label(tree, engine, rect, placeholder, 16.0, theme::muted());
@@ -279,7 +279,9 @@ impl PickList {
         let content = tree.add(root, Node::new(0.0, 10.0, 0.0, height - 20.0));
         let hit = tree.add(root, Node::new(0.0, 0.0, 0.0, height));
         let area = input.add(MouseArea::new(hit));
-        let intro = (now < self.opened + INTRO && index < 10).then_some(now + index as f64 * 24.0);
+        let staggered = crate::style::current().look.motion.cascade;
+        let intro = (staggered && now < self.opened + INTRO && index < 10)
+            .then_some(now + index as f64 * 24.0);
         self.rows.push(PickRow {
             root,
             content,

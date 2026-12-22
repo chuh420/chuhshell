@@ -69,6 +69,9 @@ pub fn eyebrow(kanji: &str, text: &str, family: &str) -> TextSpec {
     let mut word = Span::new(text, family, 9.0);
     word.letter_spacing = 1.0;
     word.color = Some(crate::theme::muted());
+    if crate::style::current().surfaces == crate::style::Surfaces::Plain {
+        word.text.clear();
+    }
     if !crate::style::decor() {
         return TextSpec {
             spans: vec![word],
