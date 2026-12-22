@@ -303,6 +303,7 @@ impl Frame {
         } else {
             label_w + 14.0
         };
+        tree.set_fill(self.tab, hot());
         put(tree, self.tab, p + 22.0, p - TAB, tab_w, TAB);
         self.label
             .place(tree, 7.0, ((TAB - label_h) / 2.0).round(), label_w, label_h);
