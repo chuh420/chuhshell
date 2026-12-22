@@ -2,7 +2,7 @@ use ui::{Color, Span, TextSpec};
 
 pub const FAMILY: &str = "chuhshell decor";
 pub const FONT: &[u8] = include_bytes!("../assets/decor.otf");
-pub const PIXEL_FAMILY: &str = "unscii";
+pub const PIXEL_FAMILY: &str = "Departure Mono";
 pub const PIXEL_FONT: &[u8] = include_bytes!("../assets/pixel.otf");
 
 pub const LAUNCH: &str = "起動";
@@ -66,6 +66,11 @@ pub fn separator(size: f32) -> Span {
 }
 
 pub fn eyebrow(kanji: &str, text: &str, family: &str) -> TextSpec {
+    let family = if crate::cyber::active() {
+        crate::theme::font()
+    } else {
+        family
+    };
     let mut word = Span::new(text, family, 9.0);
     word.letter_spacing = 1.0;
     word.color = Some(crate::theme::muted());
@@ -170,7 +175,7 @@ mod tests {
             .collect();
         assert!(names.iter().any(|name| name == PIXEL_FAMILY), "{names:?}");
         assert_eq!(face.weight().to_number(), 400);
-        for c in "Ab9ЖяЁ%·■□".chars() {
+        for c in "Ab9ЖяЁ%·■□►▚▞░▒▓▂▄▆█→↵".chars() {
             assert!(face.glyph_index(c).is_some(), "missing {c}");
         }
         let mut engine = ui::TextEngine::new(&crate::theme::font_families());
@@ -178,7 +183,7 @@ mod tests {
         let width = |engine: &mut ui::TextEngine, text: &str| {
             engine
                 .measure(
-                    &TextSpec::plain(text, PIXEL_FAMILY, 16.0, Color::rgb(0xffffff)),
+                    &TextSpec::plain(text, PIXEL_FAMILY, 11.0, Color::rgb(0xffffff)),
                     1.0,
                 )
                 .width
@@ -186,6 +191,6 @@ mod tests {
         let narrow = width(&mut engine, "iiii");
         let wide = width(&mut engine, "MMMM");
         assert!((narrow - wide).abs() < 0.01, "{narrow} {wide}");
-        assert!((wide - 32.0).abs() < 0.5, "{wide}");
+        assert!((wide - 28.0).abs() < 0.5, "{wide}");
     }
 }

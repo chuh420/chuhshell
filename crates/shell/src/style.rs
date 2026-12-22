@@ -14,18 +14,26 @@ pub enum Workspaces {
 pub enum Surfaces {
     Ink,
     Plain,
+    Pixel,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Accents {
+    Palette,
+    Mono,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reveal {
     Grow,
     Fade,
+    Rule,
+    Glitch,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ink {
     Line,
-    Text,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -101,6 +109,9 @@ pub const INK: Style = Style {
         pixel: 1,
         text_grid: 0.0,
         text_family: None,
+        slim: false,
+        chamfer: 0.0,
+        uppercase: false,
     },
     fonts: Fonts {
         ui: "Adwaita Sans",
@@ -165,6 +176,9 @@ pub const PLAIN: Style = Style {
         pixel: 1,
         text_grid: 0.0,
         text_family: None,
+        slim: true,
+        chamfer: 0.0,
+        uppercase: false,
     },
     fonts: Fonts {
         ui: "JetBrains Mono",
@@ -214,59 +228,62 @@ pub const PIXEL: Style = Style {
     name: "pixel",
     label: "pixel",
     look: Look {
-        corners: 0.0,
-        corner_floor: 4.0,
-        shadow: ShadowStyle::Hard {
-            offset: 4.0,
-            alpha: 0.9,
-        },
+        corners: 1.0,
+        corner_floor: 0.0,
+        shadow: ShadowStyle::None,
         ripple: false,
         motion: Motion {
             speed: 1.0,
             overshoot: false,
-            steps: 6,
+            steps: 0,
+            cascade: false,
+            press: false,
         },
         antialias: false,
         pixel: 1,
-        text_grid: 16.0,
+        text_grid: 11.0,
         text_family: Some(crate::decor::PIXEL_FAMILY),
+        slim: true,
+        chamfer: 6.0,
+        uppercase: true,
     },
     fonts: Fonts {
         ui: crate::decor::PIXEL_FAMILY,
-        icons: "JetBrainsMono Nerd Font Mono",
-        icon_fallback: "JetBrainsMonoNL Nerd Font",
+        icons: crate::decor::PIXEL_FAMILY,
+        icon_fallback: "JetBrainsMono Nerd Font Mono",
     },
     decor: false,
     palette: "gruvbox",
     bar: BarStyle {
         height: 28.0,
-        top: 6.0,
-        side: 10.0,
-        radius: 4.0,
-        border: 2.0,
-        border_ink: Ink::Text,
-        separators: true,
+        top: 0.0,
+        side: 0.0,
+        radius: 0.0,
+        border: 0.0,
+        border_ink: Ink::Line,
+        separators: false,
         workspaces: Workspaces::Digits,
         well: false,
     },
     card: CardStyle {
-        radius: 4.0,
-        anchored_radius: 4.0,
-        border: 2.0,
-        border_ink: Ink::Text,
-        top: 58.0,
+        radius: 0.0,
+        anchored_radius: 0.0,
+        border: 0.0,
+        border_ink: Ink::Line,
+        top: 52.0,
         dim: 1.0,
     },
-    launcher_split: true,
-    reveal: Reveal::Grow,
-    surfaces: Surfaces::Ink,
+    launcher_split: false,
+    reveal: Reveal::Glitch,
+    surfaces: Surfaces::Pixel,
+    accents: Accents::Palette,
     apps: AppStyle {
         rounding: 0,
-        gaps_in: 6,
-        gaps_out: 12,
-        border: 3,
-        shadow: true,
-        shadow_range: 6,
+        gaps_in: 4,
+        gaps_out: 10,
+        border: 2,
+        shadow: false,
+        shadow_range: 0,
         shadow_sharp: true,
         shadow_color: 0xcc0d_0d0d,
         blur: false,
@@ -326,7 +343,6 @@ pub fn select(config: &config::Config) -> bool {
 pub fn ink(ink: Ink) -> ui::Color {
     match ink {
         Ink::Line => crate::theme::line(),
-        Ink::Text => crate::theme::text(),
     }
 }
 

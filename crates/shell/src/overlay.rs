@@ -79,6 +79,50 @@ fn plain() -> bool {
     crate::style::current().surfaces == crate::style::Surfaces::Plain
 }
 
+fn effect(
+    phase: Reveal,
+    reveal: f64,
+    burst: &Tween<f32>,
+    displayed: &str,
+    now: Millis,
+) -> Option<ui::Glitch> {
+    if !glitched() {
+        return None;
+    }
+    let seed = crate::cyber::hash(displayed);
+    match phase {
+        Reveal::Opening => crate::cyber::opening(reveal as f32, seed, now),
+        Reveal::Closing => crate::cyber::closing(reveal as f32, seed, now),
+        Reveal::Idle => None,
+    }
+    .or_else(|| {
+        burst
+            .is_running()
+            .then(|| crate::cyber::burst(burst.value(), seed, now))
+            .flatten()
+    })
+}
+
+fn glitched() -> bool {
+    crate::style::current().reveal == crate::style::Reveal::Glitch
+}
+
+fn ruled() -> bool {
+    crate::style::current().reveal == crate::style::Reveal::Rule
+}
+
+fn out_cubic(t: f32) -> f32 {
+    let rest = 1.0 - t.clamp(0.0, 1.0);
+    1.0 - rest * rest * rest
+}
+
+fn rule_phases(reveal: f32) -> (f32, f32) {
+    let split = RULE_SPLIT as f32;
+    let line = out_cubic(reveal / split);
+    let body = out_cubic((reveal - split) / (1.0 - split));
+    (line, body)
+}
+
 pub fn panel_width(p: &str, available: f64) -> f64 {
     match p {
         "tray" => 293.0,
@@ -86,6 +130,7 @@ pub fn panel_width(p: &str, available: f64) -> f64 {
         "wallpapers" | "themes" => 1000f64.min(available - 40.0),
         "launcher" | "clipboard" => 720.0,
         "control" if plain() => crate::panels::control_plain::WIDTH,
+        "control" if crate::cyber::active() => crate::panels::control_pixel::WIDTH,
         "control" => 520.0,
         "power" => 640.0,
         _ => 468.0,
@@ -121,6 +166,7 @@ pub fn panel_height(p: &str, available: f64, tray_tall: bool, wifi_prompt: bool)
         "notifications" => 640.0,
         "power" => 290.0,
         "control" if plain() => crate::panels::control_plain::HEIGHT,
+        "control" if crate::cyber::active() => crate::panels::control_pixel::HEIGHT,
         _ => 580.0,
     };
     (available - 70.0).min(value)
@@ -240,6 +286,11 @@ pub struct Overlay {
     content_shift: Tween<f32>,
     cascade: Tween<f32>,
     swap: Swap,
+    burst: Tween<f32>,
+    frame: Option<crate::cyber::Frame>,
+    glitching: bool,
+    last_fx: Option<ui::Glitch>,
+    tap: crate::cyber::Pulse,
     view: View,
     data: PanelData,
     last_dim: Option<[f32; 4]>,
@@ -321,6 +372,11 @@ impl Overlay {
             content_shift: Tween::new(0.0, SLOW, Easing::OutCubic),
             cascade: Tween::new(1.0, 640.0, Easing::Linear),
             swap: Swap::Idle,
+            burst: Tween::new(1.0, crate::cyber::BURST_MS, Easing::Linear),
+            frame: None,
+            glitching: false,
+            last_fx: None,
+            tap: crate::cyber::Pulse::new("tap"),
             view: View::None,
             data: PanelData::default(),
             last_dim: None,
@@ -372,11 +428,29 @@ impl Overlay {
                 self.phase = Reveal::Idle;
             }
             let switching = !self.displayed.is_empty();
-            self.morph = switching;
-            if !switching {
+            let ruled = ruled();
+            let glitched = glitched();
+            self.morph = switching && !ruled && !glitched;
+            if !switching || ruled || glitched {
                 self.morph_arm = Some(now + 40.0);
             }
-            if switching && self.content_panel != panel {
+            if glitched && switching && self.content_panel != panel {
+                self.swap = Swap::Idle;
+                self.pending.clear();
+                self.content_opacity.jump(1.0);
+                self.content_shift.jump(0.0);
+                self.set_content(engine, panel, now);
+                if self.reveal >= 0.6 {
+                    self.burst.start(now, 0.0, 1.0);
+                }
+            } else if ruled && switching && self.content_panel != panel {
+                self.swap = Swap::Idle;
+                self.pending.clear();
+                self.content_opacity.jump(1.0);
+                self.content_shift.jump(0.0);
+                self.set_content(engine, panel, now);
+                self.reveal = self.reveal.min(RULE_SPLIT);
+            } else if switching && self.content_panel != panel {
                 self.pending = panel.to_string();
                 let current = self.content_opacity.value();
                 self.content_opacity = Tween::new(current, 90.0, Easing::InQuad);
@@ -391,7 +465,15 @@ impl Overlay {
             }
             self.displayed = panel.to_string();
             let from = self.reveal;
-            self.open = if crate::style::current().reveal == crate::style::Reveal::Fade {
+            self.open = if glitched {
+                Tween::new(
+                    from,
+                    crate::cyber::OPEN_MS * (1.0 - from).max(0.2),
+                    Easing::Linear,
+                )
+            } else if ruled {
+                Tween::new(from, RULE_OPEN_MS * (1.0 - from).max(0.2), Easing::Linear)
+            } else if crate::style::current().reveal == crate::style::Reveal::Fade {
                 Tween::new(from, FADE_MS, Easing::OutCubic)
             } else if SPLIT.contains(&panel) {
                 Tween::new(from, DROP_MS, Easing::OutQuint)
@@ -403,6 +485,14 @@ impl Overlay {
         } else {
             self.open.stop();
             let from = self.reveal;
+            if glitched() {
+                self.close =
+                    Tween::new(from, crate::cyber::CLOSE_MS * from.max(0.2), Easing::Linear);
+            } else if ruled() {
+                self.close = Tween::new(from, RULE_CLOSE_MS * from.max(0.2), Easing::Linear);
+            } else {
+                self.close = Tween::new(from, 210.0, Easing::ACCELERATE);
+            }
             self.close.start(now, from, 0.0);
             self.phase = Reveal::Closing;
         }
@@ -814,6 +904,7 @@ impl Overlay {
             Swap::Idle => {}
         }
         running |= self.cascade.tick(now);
+        running |= self.burst.tick(now);
         running
     }
 
@@ -885,7 +976,23 @@ impl Overlay {
         let split = SPLIT.contains(&kind.as_str());
         let settled = (r - 1.0).abs() < 0.0005;
         let fade = crate::style::current().reveal == crate::style::Reveal::Fade;
-        let (gx, gy, gw, gh, transforms) = if fade {
+        let rule = ruled();
+        let glitch = glitched();
+        let (line, body) = rule_phases(r);
+        let (gx, gy, gw, gh, transforms) = if glitch {
+            (x, y, w, h, Vec::new())
+        } else if rule {
+            let pivot = if anchored {
+                ((self.anchor as f32 - x) / (w * scale).max(1.0)).clamp(0.0, 1.0)
+            } else if centered {
+                0.5
+            } else {
+                0.92
+            };
+            let gw = w * line;
+            let gh = (h * body).max(RULE_THICK);
+            (x + (w - gw) * scale * pivot, y, gw, gh, Vec::new())
+        } else if fade {
             (
                 x,
                 y,
@@ -941,11 +1048,25 @@ impl Overlay {
         let tree = &mut self.tree;
         tree.set_pos(self.card, gx, gy);
         tree.set_size(self.card, gw, gh);
-        tree.set_clip(self.card, !settled && !centered && !fade);
-        tree.set_opacity(self.card, if fade { r } else { (r * 3.0).clamp(0.0, 1.0) });
+        tree.set_clip(
+            self.card,
+            !settled && !glitch && (rule || (!centered && !fade)),
+        );
+        tree.set_opacity(
+            self.card,
+            if glitch {
+                if r > 0.0 { 1.0 } else { 0.0 }
+            } else if rule {
+                if line > 0.0 { 1.0 } else { 0.0 }
+            } else if fade {
+                r
+            } else {
+                (r * 3.0).clamp(0.0, 1.0)
+            },
+        );
         tree.set_transforms(self.card, &transforms);
         tree.set_radius(self.card, self.radius.value());
-        if split {
+        if split || glitch {
             tree.set_fill(self.card, Color::TRANSPARENT);
             tree.set_border(self.card, Color::TRANSPARENT, 0.0);
             tree.set_shadow(self.card, None);
@@ -970,17 +1091,32 @@ impl Overlay {
             );
             tree.set_shadow(self.card, Some(card_shadow()));
         }
+        if glitch && !split {
+            if self.frame.is_none() {
+                let frame = crate::cyber::Frame::new(tree, engine, self.card);
+                tree.lower(frame.root);
+                self.frame = Some(frame);
+            }
+            if let Some(frame) = self.frame.as_mut() {
+                frame.set_visible(tree, true);
+                frame.set_name(tree, engine, &kind);
+                frame.layout(tree, w, h);
+            }
+        } else if let Some(frame) = self.frame.as_ref() {
+            frame.set_visible(tree, false);
+        }
         let shift = (gx - x) / scale;
         let module = MODULE.contains(&self.content_panel.as_str());
-        let margin = if split || (plain() && self.content_panel == "control") {
-            0.0
-        } else if module {
-            24.0
-        } else if self.content_panel == "launcher" || self.content_panel == "clipboard" {
-            32.0
-        } else {
-            28.0
-        } / crate::theme::scale();
+        let margin =
+            if split || ((plain() || crate::cyber::active()) && self.content_panel == "control") {
+                0.0
+            } else if module {
+                24.0
+            } else if self.content_panel == "launcher" || self.content_panel == "clipboard" {
+                32.0
+            } else {
+                28.0
+            } / crate::theme::scale();
         let cw = w - margin * 2.0;
         let ch = h - margin * 2.0;
         tree.set_pos(self.content, margin - shift, margin);
@@ -1079,6 +1215,13 @@ impl Overlay {
             View::None => {}
         }
         let events = self.input.refresh(&self.tree);
+        if events
+            .iter()
+            .any(|event| matches!(event, InputEvent::Click(..)))
+        {
+            self.tap.kick(now, 110.0, 0.3);
+        }
+        running |= self.tap.running();
         if !events.is_empty() {
             actions.extend(self.handle_events(engine, &events, now));
         }
@@ -1167,10 +1310,35 @@ impl Overlay {
                 if self.full {
                     damage = Damage::full(canvas.width() as i32, canvas.height() as i32);
                 }
-                if !damage.is_empty() {
-                    canvas.render(&mut self.tree, engine, &damage);
-                    presented = platform.present(card_surface, canvas.data(), &damage, false);
-                    self.full = !presented;
+                let fx = effect(self.phase, self.reveal, &self.burst, &self.displayed, now)
+                    .or_else(|| match self.tap.effect(now) {
+                        crate::cyber::Effect::Glitch(glitch) => Some(glitch),
+                        _ => None,
+                    });
+                if let Some(fx) = fx {
+                    running = true;
+                    if !damage.is_empty() {
+                        canvas.render(&mut self.tree, engine, &damage);
+                    }
+                    if !damage.is_empty() || self.last_fx != Some(fx) || !self.glitching {
+                        let full = Damage::full(canvas.width() as i32, canvas.height() as i32);
+                        presented =
+                            platform.present(card_surface, canvas.glitched(&fx), &full, false);
+                        self.last_fx = Some(fx);
+                    }
+                    self.glitching = true;
+                } else {
+                    if self.glitching {
+                        self.glitching = false;
+                        self.last_fx = None;
+                        canvas.release_post();
+                        damage = Damage::full(canvas.width() as i32, canvas.height() as i32);
+                    }
+                    if !damage.is_empty() {
+                        canvas.render(&mut self.tree, engine, &damage);
+                        presented = platform.present(card_surface, canvas.data(), &damage, false);
+                        self.full = !presented;
+                    }
                 }
             }
         }
@@ -1427,6 +1595,9 @@ impl Overlay {
         let mut canvas = Canvas::new(cw, ch)?;
         self.tree.collect_damage();
         canvas.render(&mut self.tree, engine, &Damage::full(cw as i32, ch as i32));
+        if let Some(fx) = effect(self.phase, self.reveal, &self.burst, &self.displayed, until) {
+            return Some((canvas.glitched(&fx).to_vec(), cw, ch));
+        }
         Some((canvas.data().to_vec(), cw, ch))
     }
 
@@ -1463,6 +1634,15 @@ impl Overlay {
                 overlay.tree.collect_damage()
             };
             canvas.render(&mut overlay.tree, engine, &damage);
+            if let Some(fx) = effect(
+                overlay.phase,
+                overlay.reveal,
+                &overlay.burst,
+                &overlay.displayed,
+                now,
+            ) {
+                std::hint::black_box(canvas.glitched(&fx));
+            }
             frames += 1;
             now += 16.0;
         }

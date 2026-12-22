@@ -13,6 +13,24 @@ fn plain() -> bool {
 }
 
 pub fn chip_style() -> ChipStyle {
+    if crate::cyber::active() {
+        return ChipStyle {
+            family: crate::theme::font(),
+            hover: theme::surface(),
+            rest: theme::bg(),
+            border: theme::line(),
+            selected: Some(crate::cyber::hot()),
+        };
+    }
+    if plain() {
+        return ChipStyle {
+            family: crate::theme::icons(),
+            hover: theme::surface(),
+            rest: theme::bg(),
+            border: theme::line(),
+            selected: Some(theme::text()),
+        };
+    }
     ChipStyle {
         family: crate::theme::icons(),
         hover: theme::elevated(),
@@ -76,6 +94,28 @@ pub fn title(
 }
 
 pub fn plate(tree: &mut Tree, parent: NodeId) -> NodeId {
+    if crate::cyber::active() {
+        let node = tree.add(
+            parent,
+            Node::rect(
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                RectPaint::solid(Color::TRANSPARENT, 14.0).bordered(theme::line(), 1.0),
+            ),
+        );
+        tree.lower(node);
+        return node;
+    }
+    if plain() {
+        let node = tree.add(
+            parent,
+            Node::rect(0.0, 0.0, 0.0, 0.0, RectPaint::solid(theme::line(), 0.0)),
+        );
+        tree.lower(node);
+        return node;
+    }
     let node = tree.add(
         parent,
         Node::rect(
@@ -177,6 +217,28 @@ pub fn rect(tree: &mut Tree, parent: NodeId, color: Color, radius: f32) -> NodeI
             },
         ),
     )
+}
+
+pub fn card(tree: &mut Tree, parent: NodeId, radius: f32) -> NodeId {
+    if crate::cyber::active() {
+        let node = rect(tree, parent, theme::bg(), radius);
+        set_border(tree, node, theme::line(), 1.0);
+        return node;
+    }
+    if plain() {
+        let node = rect(tree, parent, theme::bg(), 0.0);
+        set_border(tree, node, theme::line(), 1.0);
+        return node;
+    }
+    rect(tree, parent, theme::surface(), radius)
+}
+
+pub fn well() -> Color {
+    if plain() {
+        theme::bg()
+    } else {
+        theme::surface()
+    }
 }
 
 pub fn set_border(tree: &mut Tree, node: NodeId, color: Color, width: f32) {

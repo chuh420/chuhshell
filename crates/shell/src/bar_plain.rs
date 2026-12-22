@@ -296,14 +296,14 @@ const FIXED: [Slot; 13] = [
     Slot::Control,
 ];
 
-fn split_media(text: &str) -> (String, String) {
+pub(crate) fn split_media(text: &str) -> (String, String) {
     match text.split_once(" · ") {
         Some((title, artist)) => (title.to_string(), artist.to_string()),
         None => (text.to_string(), String::new()),
     }
 }
 
-fn split_clock(text: &str) -> (String, String) {
+pub(crate) fn split_clock(text: &str) -> (String, String) {
     match text.rsplit_once('·') {
         Some((date, time)) => (
             time.trim().to_string(),

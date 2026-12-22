@@ -68,6 +68,7 @@ pub struct Popups {
     pointer: (f32, f32),
     input_rect: Option<Rect>,
     full: bool,
+    glitch: crate::cyber::Pulse,
 }
 
 impl Popups {
@@ -92,6 +93,7 @@ impl Popups {
             pointer: (0.0, 0.0),
             input_rect: None,
             full: true,
+            glitch: crate::cyber::Pulse::new("popups"),
         }
     }
 
@@ -153,6 +155,7 @@ impl Popups {
         for entry in &mut self.entries {
             if !entry.removing && !model.contains(&entry.card.id) {
                 entry.removing = true;
+                self.glitch.kick(now, 150.0, 0.5);
                 let current = entry.card.opacity.value();
                 entry.card.opacity = Tween::new(current, 80.0, Easing::Linear);
                 entry.card.opacity.start(now, current, 0.0);
@@ -191,6 +194,7 @@ impl Popups {
                     );
                     card.opacity = Tween::new(0.0, NORMAL, Easing::Linear);
                     card.opacity.start(now, 0.0, 1.0);
+                    self.glitch.kick(now, 320.0, 0.8);
                     let mut x = Tween::new(420.0, 460.0, Easing::OutBack(0.9));
                     x.start(now, 420.0, 0.0);
                     let insert_at = self
@@ -359,15 +363,24 @@ impl Popups {
         if self.full {
             damage = Damage::full(width as i32, height as i32);
         }
-        if damage.is_empty() {
-            if running {
-                platform.schedule_frame(surface);
+        match crate::cyber::present(
+            platform,
+            surface,
+            canvas,
+            &mut self.tree,
+            engine,
+            damage,
+            running || self.glitch.running(),
+            &mut self.glitch,
+            now,
+        ) {
+            Some(presented) => self.full = !presented,
+            None => {
+                if running {
+                    platform.schedule_frame(surface);
+                }
             }
-            return actions;
         }
-        canvas.render(&mut self.tree, engine, &damage);
-        let presented = platform.present(surface, canvas.data(), &damage, running);
-        self.full = !presented;
         actions
     }
 

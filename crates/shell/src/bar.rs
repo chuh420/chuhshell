@@ -1784,6 +1784,7 @@ impl InkBar {
 pub enum Bar {
     Ink(Box<InkBar>),
     Plain(Box<crate::bar_plain::PlainBar>),
+    Pixel(Box<crate::bar_pixel::PixelBar>),
 }
 
 impl Bar {
@@ -1798,6 +1799,9 @@ impl Bar {
             crate::style::Surfaces::Plain => Bar::Plain(Box::new(crate::bar_plain::PlainBar::new(
                 engine, width, height, model, now,
             ))),
+            crate::style::Surfaces::Pixel => Bar::Pixel(Box::new(crate::bar_pixel::PixelBar::new(
+                engine, width, height, model, now,
+            ))),
             crate::style::Surfaces::Ink => {
                 Bar::Ink(Box::new(InkBar::new(engine, width, height, model, now)))
             }
@@ -1808,6 +1812,7 @@ impl Bar {
         match self {
             Bar::Ink(bar) => (&mut bar.tree, &mut bar.input),
             Bar::Plain(bar) => (&mut bar.tree, &mut bar.input),
+            Bar::Pixel(bar) => (&mut bar.tree, &mut bar.input),
         }
     }
 
@@ -1815,6 +1820,7 @@ impl Bar {
         match self {
             Bar::Ink(bar) => bar.apply(engine, model, now, initial),
             Bar::Plain(bar) => bar.apply(engine, model, now, initial),
+            Bar::Pixel(bar) => bar.apply(engine, model, now, initial),
         }
     }
 
@@ -1822,6 +1828,7 @@ impl Bar {
         match self {
             Bar::Ink(bar) => bar.ring_bell(now),
             Bar::Plain(bar) => bar.ring_bell(now),
+            Bar::Pixel(bar) => bar.ring_bell(now),
         }
     }
 
@@ -1829,6 +1836,7 @@ impl Bar {
         match self {
             Bar::Ink(bar) => bar.handle(events, now),
             Bar::Plain(bar) => bar.handle(events, now),
+            Bar::Pixel(bar) => bar.handle(events, now),
         }
     }
 
@@ -1836,6 +1844,7 @@ impl Bar {
         match self {
             Bar::Ink(bar) => bar.tooltip(),
             Bar::Plain(bar) => bar.tooltip(),
+            Bar::Pixel(bar) => bar.tooltip(),
         }
     }
 
@@ -1843,6 +1852,7 @@ impl Bar {
         match self {
             Bar::Ink(bar) => bar.tick(now),
             Bar::Plain(bar) => bar.tick(now),
+            Bar::Pixel(bar) => bar.tick(now),
         }
     }
 }

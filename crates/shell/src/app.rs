@@ -1480,6 +1480,26 @@ impl App {
         if full {
             damage = Damage::full(canvas.width() as i32, canvas.height() as i32);
         }
+        if let Bar::Pixel(pixel) = bar {
+            let (tree, pulse) = (&mut pixel.tree, &mut pixel.pulse);
+            if crate::cyber::present(
+                &mut self.platform,
+                surface,
+                canvas,
+                tree,
+                &mut self.engine,
+                damage,
+                running,
+                pulse,
+                now,
+            )
+            .is_none()
+                && running
+            {
+                self.platform.schedule_frame(surface);
+            }
+            return;
+        }
         if damage.is_empty() {
             if running {
                 self.platform.schedule_frame(surface);

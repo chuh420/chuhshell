@@ -1,11 +1,13 @@
 mod app;
 mod appsctl;
 mod bar;
+mod bar_pixel;
 mod bar_plain;
 mod card;
 mod clipctl;
 mod configctl;
 mod cursorctl;
+mod cyber;
 mod decor;
 mod history;
 mod icons;

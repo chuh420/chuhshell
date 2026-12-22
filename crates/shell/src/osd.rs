@@ -85,6 +85,7 @@ pub struct Osd {
     has_bar: bool,
     last_serial: u64,
     full: bool,
+    glitch: crate::cyber::Pulse,
 }
 
 fn bump() -> Sequence {
@@ -196,6 +197,7 @@ impl Osd {
             has_bar: false,
             last_serial: 0,
             full: true,
+            glitch: crate::cyber::Pulse::new("osd"),
         }
     }
 
@@ -218,6 +220,11 @@ impl Osd {
         let mut triggered = false;
         if state.osd_serial != self.last_serial {
             self.last_serial = state.osd_serial;
+            if self.open {
+                self.glitch.kick(now, 90.0, 0.25);
+            } else {
+                self.glitch.kick(now, 260.0, 0.85);
+            }
             self.open = true;
             self.set_reveal(now, 1.0);
             self.hide_at = Some(now + 1400.0);
@@ -266,8 +273,10 @@ impl Osd {
             self.hide_at = None;
             self.open = false;
             self.set_reveal(now, 0.0);
+            self.glitch.kick(now, 180.0, 0.7);
         }
         let mut running = self.reveal.tick(now);
+        running |= self.glitch.running();
         running |= self.pulse.tick(now);
         running |= self.icon_color.tick(now);
         running |= self.fill_width.tick(now);
@@ -395,13 +404,21 @@ impl Osd {
             self.full = false;
             damage = Damage::full(canvas.width() as i32, canvas.height() as i32);
         }
-        if damage.is_empty() {
-            if running {
-                platform.schedule_frame(surface);
-            }
-            return;
+        if crate::cyber::present(
+            platform,
+            surface,
+            canvas,
+            &mut self.tree,
+            engine,
+            damage,
+            running,
+            &mut self.glitch,
+            now,
+        )
+        .is_none()
+            && running
+        {
+            platform.schedule_frame(surface);
         }
-        canvas.render(&mut self.tree, engine, &damage);
-        platform.present(surface, canvas.data(), &damage, running);
     }
 }

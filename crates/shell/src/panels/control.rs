@@ -1555,6 +1555,7 @@ impl InkControl {
 pub enum ControlPanel {
     Ink(Box<InkControl>),
     Plain(Box<super::control_plain::PlainControl>),
+    Pixel(Box<super::control_pixel::PixelControl>),
 }
 
 impl ControlPanel {
@@ -1569,6 +1570,9 @@ impl ControlPanel {
             crate::style::Surfaces::Plain => ControlPanel::Plain(Box::new(
                 super::control_plain::PlainControl::new(tree, input, engine, parent, data),
             )),
+            crate::style::Surfaces::Pixel => ControlPanel::Pixel(Box::new(
+                super::control_pixel::PixelControl::new(tree, input, engine, parent, data),
+            )),
             crate::style::Surfaces::Ink => {
                 ControlPanel::Ink(Box::new(InkControl::new(tree, input, engine, parent, data)))
             }
@@ -1579,6 +1583,7 @@ impl ControlPanel {
         match self {
             ControlPanel::Ink(panel) => panel.root,
             ControlPanel::Plain(panel) => panel.root,
+            ControlPanel::Pixel(panel) => panel.root,
         }
     }
 
@@ -1586,6 +1591,7 @@ impl ControlPanel {
         match self {
             ControlPanel::Ink(panel) => panel.areas(),
             ControlPanel::Plain(panel) => panel.areas(),
+            ControlPanel::Pixel(panel) => panel.areas(),
         }
     }
 
@@ -1599,6 +1605,7 @@ impl ControlPanel {
         match self {
             ControlPanel::Ink(panel) => panel.sync(tree, engine, data, now),
             ControlPanel::Plain(panel) => panel.sync(tree, engine, data, now),
+            ControlPanel::Pixel(panel) => panel.sync(tree, engine, data, now),
         }
     }
 
@@ -1606,6 +1613,7 @@ impl ControlPanel {
         match self {
             ControlPanel::Ink(panel) => panel.layout(tree, width, height),
             ControlPanel::Plain(panel) => panel.layout(tree, width, height),
+            ControlPanel::Pixel(panel) => panel.layout(tree, width, height),
         }
     }
 
@@ -1613,6 +1621,7 @@ impl ControlPanel {
         match self {
             ControlPanel::Ink(panel) => panel.tick(tree, input, now),
             ControlPanel::Plain(panel) => panel.tick(tree, input, now),
+            ControlPanel::Pixel(panel) => panel.tick(tree, input, now),
         }
     }
 
@@ -1620,6 +1629,7 @@ impl ControlPanel {
         match self {
             ControlPanel::Ink(panel) => panel.settle(tree, input),
             ControlPanel::Plain(panel) => panel.settle(tree, input),
+            ControlPanel::Pixel(panel) => panel.settle(tree, input),
         }
     }
 
@@ -1632,6 +1642,7 @@ impl ControlPanel {
         match self {
             ControlPanel::Ink(panel) => panel.handle(tree, events, pointer),
             ControlPanel::Plain(panel) => panel.handle(tree, events, pointer),
+            ControlPanel::Pixel(panel) => panel.handle(tree, events, pointer),
         }
     }
 
@@ -1639,6 +1650,7 @@ impl ControlPanel {
         match self {
             ControlPanel::Ink(panel) => panel.motion(tree, input, x, y),
             ControlPanel::Plain(panel) => panel.motion(tree, input, x, y),
+            ControlPanel::Pixel(panel) => panel.motion(tree, input, x, y),
         }
     }
 
@@ -1646,6 +1658,7 @@ impl ControlPanel {
         match self {
             ControlPanel::Ink(panel) => panel.tooltip(input),
             ControlPanel::Plain(panel) => panel.tooltip(input),
+            ControlPanel::Pixel(panel) => panel.tooltip(input),
         }
     }
 }
