@@ -72,7 +72,115 @@ pub struct AppStyle {
     pub blur: bool,
     pub terminal_font: Option<&'static str>,
     pub terminal_step: Option<f32>,
+    pub terminal: &'static [&'static str],
+    pub curves: &'static [(&'static str, [f32; 4])],
+    pub motion: &'static [Anim],
 }
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Anim {
+    pub leaf: &'static str,
+    pub speed: f32,
+    pub curve: &'static str,
+    pub style: &'static str,
+}
+
+const fn anim(leaf: &'static str, speed: f32, curve: &'static str, style: &'static str) -> Anim {
+    Anim {
+        leaf,
+        speed,
+        curve,
+        style,
+    }
+}
+
+const fn off(leaf: &'static str) -> Anim {
+    Anim {
+        leaf,
+        speed: 0.0,
+        curve: "",
+        style: "",
+    }
+}
+
+const PLAIN_TERMINAL: &[&str] = &[
+    "window_padding_width 10",
+    "cursor_shape beam",
+    "cursor_beam_thickness 1.5",
+    "cursor_shape_unfocused hollow",
+    "cursor_blink_interval 0",
+    "cursor_trail 0",
+    "tab_bar_style separator",
+    "tab_separator \" │ \"",
+];
+
+const PLAIN_CURVES: &[(&str, [f32; 4])] = &[
+    ("plainOut", [0.25, 1.0, 0.5, 1.0]),
+    ("plainLinear", [0.0, 0.0, 1.0, 1.0]),
+];
+
+const PLAIN_MOTION: &[Anim] = &[
+    anim("global", 3.0, "plainOut", ""),
+    anim("windows", 2.6, "plainOut", ""),
+    anim("windowsIn", 2.4, "plainOut", "popin 96%"),
+    anim("windowsOut", 1.6, "plainLinear", "popin 96%"),
+    anim("windowsMove", 2.6, "plainOut", ""),
+    anim("fade", 2.0, "plainLinear", ""),
+    anim("fadeIn", 2.0, "plainLinear", ""),
+    anim("fadeOut", 1.5, "plainLinear", ""),
+    anim("fadeSwitch", 1.5, "plainLinear", ""),
+    anim("border", 2.0, "plainLinear", ""),
+    anim("workspaces", 2.8, "plainOut", "slidefade 15%"),
+    anim("workspacesIn", 2.8, "plainOut", "slidefade 15%"),
+    anim("workspacesOut", 2.8, "plainOut", "slidefade 15%"),
+    anim("specialWorkspace", 2.6, "plainOut", "slidefadevert 15%"),
+    anim("specialWorkspaceIn", 2.6, "plainOut", "slidefadevert 15%"),
+    anim(
+        "specialWorkspaceOut",
+        2.0,
+        "plainLinear",
+        "slidefadevert 15%",
+    ),
+];
+
+const PIXEL_TERMINAL: &[&str] = &[
+    "window_padding_width 6",
+    "cursor_shape block",
+    "cursor_shape_unfocused hollow",
+    "cursor_blink_interval 0.5 step-end",
+    "cursor_stop_blinking_after 0",
+    "cursor_trail 0",
+    "tab_bar_style separator",
+    "tab_separator \" // \"",
+    "tab_title_template \"{index}:{title}\"",
+];
+
+const PIXEL_CURVES: &[(&str, [f32; 4])] = &[
+    ("pixelOut", [0.2, 1.0, 0.3, 1.0]),
+    ("pixelDrop", [0.6, 0.0, 0.2, 1.0]),
+    ("pixelCut", [0.9, 0.0, 1.0, 0.3]),
+    ("pixelLinear", [0.0, 0.0, 1.0, 1.0]),
+];
+
+const PIXEL_MOTION: &[Anim] = &[
+    anim("global", 2.0, "pixelOut", ""),
+    anim("windows", 2.0, "pixelOut", ""),
+    anim("windowsIn", 1.8, "pixelOut", "slide top"),
+    anim("windowsOut", 1.4, "pixelCut", "gnomed"),
+    anim("windowsMove", 1.6, "pixelOut", ""),
+    anim("fade", 0.6, "pixelLinear", ""),
+    anim("fadeIn", 0.6, "pixelLinear", ""),
+    off("fadeOut"),
+    off("fadeSwitch"),
+    off("fadeDim"),
+    off("border"),
+    anim("workspaces", 2.8, "pixelDrop", "slidevert"),
+    anim("workspacesIn", 2.8, "pixelDrop", "slidevert"),
+    anim("workspacesOut", 2.8, "pixelDrop", "slidevert"),
+    anim("specialWorkspace", 2.0, "pixelOut", "slidevert"),
+    anim("specialWorkspaceIn", 2.0, "pixelOut", "slidevert"),
+    off("specialWorkspaceOut"),
+];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Style {
@@ -156,6 +264,9 @@ pub const INK: Style = Style {
         blur: true,
         terminal_font: None,
         terminal_step: None,
+        terminal: &[],
+        curves: &[],
+        motion: &[],
     },
 };
 
@@ -224,6 +335,9 @@ pub const PLAIN: Style = Style {
         blur: false,
         terminal_font: None,
         terminal_step: None,
+        terminal: PLAIN_TERMINAL,
+        curves: PLAIN_CURVES,
+        motion: PLAIN_MOTION,
     },
 };
 
@@ -292,6 +406,9 @@ pub const PIXEL: Style = Style {
         blur: false,
         terminal_font: Some(crate::decor::TERMINAL_FAMILY),
         terminal_step: Some(12.0),
+        terminal: PIXEL_TERMINAL,
+        curves: PIXEL_CURVES,
+        motion: PIXEL_MOTION,
     },
 };
 
@@ -351,8 +468,8 @@ pub fn ink(ink: Ink) -> ui::Color {
 }
 
 pub fn hyprland_lua(apps: &AppStyle) -> String {
-    format!(
-        "return {{\n    rounding = {},\n    gaps_in = {},\n    gaps_out = {},\n    border_size = {},\n    shadow = {{ enabled = {}, range = {}, sharp = {}, color = 0x{:08x} }},\n    blur = {},\n}}\n",
+    let mut lua = format!(
+        "return {{\n    rounding = {},\n    gaps_in = {},\n    gaps_out = {},\n    border_size = {},\n    shadow = {{ enabled = {}, range = {}, sharp = {}, color = 0x{:08x} }},\n    blur = {},\n",
         apps.rounding,
         apps.gaps_in,
         apps.gaps_out,
@@ -362,7 +479,41 @@ pub fn hyprland_lua(apps: &AppStyle) -> String {
         apps.shadow_sharp,
         apps.shadow_color,
         apps.blur,
-    )
+    );
+    if !apps.curves.is_empty() {
+        lua.push_str("    curves = {\n");
+        for (name, [x1, y1, x2, y2]) in apps.curves {
+            let spec = format!("type = \"bezier\", points = {{ {{{x1}, {y1}}}, {{{x2}, {y2}}} }}");
+            lua.push_str(&format!(
+                "        {{ name = \"{name}\", spec = {{ {spec} }} }},\n"
+            ));
+        }
+        lua.push_str("    },\n");
+    }
+    if !apps.motion.is_empty() {
+        lua.push_str("    animations = {\n");
+        for anim in apps.motion {
+            if anim.curve.is_empty() {
+                lua.push_str(&format!(
+                    "        {{ leaf = \"{}\", enabled = false, speed = 1, bezier = \"default\" }},\n",
+                    anim.leaf
+                ));
+                continue;
+            }
+            let style = if anim.style.is_empty() {
+                String::new()
+            } else {
+                format!(", style = \"{}\"", anim.style)
+            };
+            lua.push_str(&format!(
+                "        {{ leaf = \"{}\", enabled = true, speed = {}, bezier = \"{}\"{style} }},\n",
+                anim.leaf, anim.speed, anim.curve
+            ));
+        }
+        lua.push_str("    },\n");
+    }
+    lua.push_str("}\n");
+    lua
 }
 
 pub fn kitty_conf(apps: &AppStyle) -> String {
@@ -372,6 +523,10 @@ pub fn kitty_conf(apps: &AppStyle) -> String {
         ),
         None => String::new(),
     };
+    for line in apps.terminal {
+        conf.push_str(line);
+        conf.push('\n');
+    }
     if let Some(step) = apps.terminal_step {
         conf.push_str(&format!("font_size {step}\n"));
         for key in ["equal", "plus", "kp_add"] {
@@ -415,6 +570,29 @@ mod tests {
     }
 
     #[test]
+    fn curves_stay_inside_hyprland_limits() {
+        for style in BUILTIN {
+            for (name, points) in style.apps.curves {
+                for value in points {
+                    assert!((-2.0..=2.0).contains(value), "{name} {value}");
+                }
+            }
+            for anim in style.apps.motion {
+                assert!(
+                    anim.curve.is_empty()
+                        || style
+                            .apps
+                            .curves
+                            .iter()
+                            .any(|(name, _)| *name == anim.curve),
+                    "{}",
+                    anim.leaf
+                );
+            }
+        }
+    }
+
+    #[test]
     fn app_files_render_tokens() {
         let lua = hyprland_lua(&INK.apps);
         assert!(lua.contains("rounding = 14,"));
@@ -422,6 +600,26 @@ mod tests {
             "shadow = { enabled = true, range = 18, sharp = false, color = 0x55141414 },"
         ));
         assert!(lua.contains("blur = true,"));
+        assert!(!lua.contains("animations"));
+        let plain = hyprland_lua(&PLAIN.apps);
+        assert!(plain.contains(
+            "{ name = \"plainOut\", spec = { type = \"bezier\", points = { {0.25, 1}, {0.5, 1} } } },"
+        ));
+        assert!(plain.contains(
+            "{ leaf = \"workspaces\", enabled = true, speed = 2.8, bezier = \"plainOut\", style = \"slidefade 15%\" },"
+        ));
+        let pixel = hyprland_lua(&PIXEL.apps);
+        assert!(
+            pixel.contains(
+                "{ leaf = \"fadeOut\", enabled = false, speed = 1, bezier = \"default\" },"
+            )
+        );
+        assert!(pixel.ends_with("    },\n}\n"));
+        assert!(pixel.contains(
+            "{ leaf = \"windowsIn\", enabled = true, speed = 1.8, bezier = \"pixelOut\", style = \"slide top\" },"
+        ));
+        assert!(kitty_conf(&PIXEL.apps).contains("cursor_blink_interval 0.5 step-end\n"));
+        assert!(kitty_conf(&PLAIN.apps).contains("cursor_trail 0\n"));
         assert!(hyprland_lua(&PLAIN.apps).contains("rounding = 0,"));
         assert_eq!(kitty_conf(&INK.apps), "");
         assert!(kitty_conf(&PIXEL.apps).starts_with("font_family Spleen 8x16\n"));
