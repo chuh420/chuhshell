@@ -1,7 +1,7 @@
 use std::io::Read;
 
 use config::Config;
-use services::theme::{self, Mode, Profile, Settings};
+use services::theme::{self, Edge, Mode, Profile, Settings};
 
 use crate::{
     app::{App, ServiceEvent},
@@ -43,6 +43,10 @@ impl ThemeCtl {
         };
         settings.remember(crate::style::current().name, &self.palette);
         settings
+    }
+
+    pub fn bar_edge(&self) -> Edge {
+        self.settings().bar_of(crate::style::current().name)
     }
 
     fn remember(&mut self) {
@@ -183,6 +187,7 @@ fn reload(mode: Mode) {
 }
 
 pub fn write_style_files(style: crate::style::Style, mode: Mode, hook: bool) {
+    let files = crate::style::app_files(&style, crate::dock::current());
     std::thread::spawn(move || {
         if style.apps.terminal_font == Some(crate::decor::TERMINAL_FAMILY)
             && let Err(err) =
@@ -190,7 +195,7 @@ pub fn write_style_files(style: crate::style::Style, mode: Mode, hook: bool) {
         {
             log::warn!("terminal font: {err}");
         }
-        match services::style_files::write(&crate::style::app_files(&style)) {
+        match services::style_files::write(&files) {
             Ok(changed) => {
                 if changed && hook {
                     reload(mode);
@@ -397,12 +402,14 @@ impl App {
             cursor_size: Some(cursor_size),
             cursor_animation: Some(cursor_animation),
             cursor_colors: Some(cursor_colors),
+            bar: Some(crate::dock::current()),
         };
         let mut settings = self.theme.settings();
         settings.store(previous.name, snapshot);
         let target = settings.profile_of(style.name).cloned().unwrap_or_default();
         self.theme.profiles = settings.profiles;
         crate::style::set_current(style);
+        crate::dock::set(target.bar.unwrap_or_default());
         let palette = target
             .palette
             .clone()
@@ -463,6 +470,20 @@ impl App {
         }
         self.restyle();
         Ok(())
+    }
+
+    pub fn set_bar_edge(&mut self, edge: Edge) {
+        if !crate::dock::set(edge) {
+            return;
+        }
+        let style = crate::style::current();
+        let mut settings = self.theme.settings();
+        settings.set_bar(style.name, edge);
+        self.theme.profiles = settings.profiles;
+        self.save_theme_settings();
+        write_style_files(style, self.theme.mode, true);
+        self.state.panel_anchor = 0.0;
+        self.restyle();
     }
 
     pub fn restyle(&mut self) {

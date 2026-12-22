@@ -9,6 +9,7 @@ mod configctl;
 mod cursorctl;
 mod cyber;
 mod decor;
+mod dock;
 mod history;
 mod icons;
 mod ipc;

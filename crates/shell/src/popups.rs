@@ -25,6 +25,7 @@ pub fn window_width() -> u32 {
 }
 
 pub fn layer_config(output: OutputId, height: u32) -> LayerConfig {
+    let edge = crate::dock::current();
     LayerConfig {
         namespace: "material-notifications".into(),
         layer: Layer::Overlay,
@@ -34,8 +35,16 @@ pub fn layer_config(output: OutputId, height: u32) -> LayerConfig {
             left: false,
             right: true,
         },
-        margin_top: 50,
-        margin_right: 14,
+        margin_top: if edge == crate::dock::Edge::Top {
+            50
+        } else {
+            14
+        },
+        margin_right: if edge == crate::dock::Edge::Right {
+            crate::dock::extent(edge) + 14
+        } else {
+            14
+        },
         margin_bottom: 0,
         margin_left: 0,
         width: window_width(),

@@ -51,7 +51,10 @@ pub fn layer_config(output: OutputId) -> LayerConfig {
         },
         margin_top: 0,
         margin_right: 0,
-        margin_bottom: 72,
+        margin_bottom: match crate::dock::current() {
+            crate::dock::Edge::Bottom => 72 + crate::dock::extent(crate::dock::Edge::Bottom) / 2,
+            _ => 72,
+        },
         margin_left: 0,
         width: (WIDTH * crate::theme::scale()) as u32,
         height: (HEIGHT * crate::theme::scale()) as u32,

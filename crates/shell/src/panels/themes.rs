@@ -16,6 +16,7 @@ use super::{
 };
 use crate::{
     cursorctl::CursorData,
+    dock::Edge,
     theme::{self, FAST, NORMAL, Palette, SLOW, display_name},
 };
 
@@ -296,6 +297,9 @@ pub struct ThemesPanel {
     style_label: Label,
     styles: Vec<(&'static str, Chip)>,
     style: &'static str,
+    bar_label: Label,
+    edges: Vec<(Edge, Chip)>,
+    edge: Edge,
     cursor_title: Label,
     size_label: Label,
     size: Chip,
@@ -410,6 +414,23 @@ impl ThemesPanel {
                 (name, chip)
             })
             .collect();
+        let bar_label = label(tree, engine, root, "bar", 11.0, theme::muted());
+        let edges = Edge::ALL
+            .into_iter()
+            .map(|edge| {
+                let chip = chip(
+                    tree,
+                    input,
+                    engine,
+                    root,
+                    edge.name(),
+                    theme::muted(),
+                    false,
+                    None,
+                );
+                (edge, chip)
+            })
+            .collect();
         let cursor_title = label(tree, engine, root, "cursor", 13.0, theme::text());
         let size_label = label(tree, engine, root, "size", 11.0, theme::muted());
         let size = text_chip(tree, input, engine, "24 px");
@@ -443,6 +464,9 @@ impl ThemesPanel {
             style_label,
             styles,
             style: data.theme_style,
+            bar_label,
+            edges,
+            edge: data.bar_edge,
             cursor_title,
             size_label,
             size,
@@ -493,6 +517,7 @@ impl ThemesPanel {
         ];
         areas.extend(self.schemes.iter().map(|(_, chip)| chip.area));
         areas.extend(self.styles.iter().map(|(_, chip)| chip.area));
+        areas.extend(self.edges.iter().map(|(_, chip)| chip.area));
         areas.extend(self.palettes.iter().map(|tile| tile.base.area));
         areas.extend(self.grid.areas());
         areas.extend(self.cursor_tiles.iter().map(|tile| tile.base.area));
@@ -594,6 +619,15 @@ impl ThemesPanel {
                 theme::muted()
             });
         }
+        for (edge, chip) in &mut self.edges {
+            let active = *edge == self.edge;
+            chip.selected = active;
+            chip.jump_ink(if active {
+                theme::green()
+            } else {
+                theme::muted()
+            });
+        }
         let size = format!("{} px", self.cursors.size);
         self.size.set_label(engine, &size, 12.0);
         let colored = self.cursors.colors;
@@ -631,8 +665,10 @@ impl ThemesPanel {
         let changed = self.palette != data.theme_palette
             || self.auto != data.theme_auto
             || self.scheme != data.theme_scheme
-            || self.style != data.theme_style;
+            || self.style != data.theme_style
+            || self.edge != data.bar_edge;
         self.style = data.theme_style;
+        self.edge = data.bar_edge;
         self.palette = data.theme_palette.clone();
         self.auto = data.theme_auto;
         self.scheme = data.theme_scheme;
@@ -782,6 +818,14 @@ impl ThemesPanel {
         }
         let lw = self.style_label.implicit_width();
         place_label(tree, &mut self.style_label, x - 4.0 - lw, colors_row, lw);
+        x -= 4.0 + lw + 18.0;
+        for (_, chip) in self.edges.iter_mut().rev() {
+            x -= chip.implicit_width().ceil();
+            place_chip(tree, chip, x, colors_row);
+            x -= 4.0;
+        }
+        let bw = self.bar_label.implicit_width();
+        place_label(tree, &mut self.bar_label, x - 4.0 - bw, colors_row, bw);
 
         let tile_w = (width - GAP * (PALETTE_COLUMNS as f32 - 1.0)) / PALETTE_COLUMNS as f32;
         let base_y = slots[2].pos + SECTION_GAP / 2.0;
@@ -918,6 +962,10 @@ impl ThemesPanel {
             chip.sync(now, input);
             running |= chip.tick(tree, now);
         }
+        for (_, chip) in &mut self.edges {
+            chip.sync(now, input);
+            running |= chip.tick(tree, now);
+        }
         running |= self.grid.tick(tree, input, now);
         for tile in &mut self.palettes {
             let selected = match tile.key {
@@ -975,6 +1023,10 @@ impl ThemesPanel {
                         self.styles.iter().find(|(_, chip)| chip.area == area)
                     {
                         actions.push(PanelAction::ThemeStyle(name));
+                    } else if let Some((edge, _)) =
+                        self.edges.iter().find(|(_, chip)| chip.area == area)
+                    {
+                        actions.push(PanelAction::BarEdge(*edge));
                     } else if let Some((scheme, _)) =
                         self.schemes.iter().find(|(_, chip)| chip.area == area)
                     {

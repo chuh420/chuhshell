@@ -7,7 +7,7 @@ use ui::{
     anim::{Easing, Millis, Sequence, Step, Tween},
     input::{AreaId, Input, InputEvent, MouseArea},
     layout::{Item, center, plain_row, row_layout},
-    widgets::{Chip, ChipStyle, SwapText},
+    widgets::{Chip, ChipStyle, Label, SwapText},
 };
 
 use crate::{
@@ -46,6 +46,13 @@ const CHARGING_ICON: (f32, f32) = (22.0, 0.8);
 const MEDIA_ICON: (f32, f32) = (19.0, 1.5);
 const KEYS_WIDTH: f32 = 17.0;
 const KEYS_HEIGHT: f32 = 12.75;
+const CELL: f32 = 28.0;
+const SPLIT: f32 = 9.0;
+const CLOCK_LINES: usize = 5;
+const BATTERY_HEIGHT: f32 = 36.0;
+const KEYS_CELL: f32 = 34.0;
+const GAUGE_CELL: f32 = 31.0;
+const LABEL_MIN: f32 = 24.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum BarAction {
@@ -164,10 +171,14 @@ struct Workspaces {
     edge_right: Tween<f32>,
     highlight_opacity: Tween<f32>,
     implicit_width: Tween<f32>,
+    slot: f32,
+    vertical: bool,
 }
 
 impl Workspaces {
     fn new(tree: &mut Tree, parent: NodeId) -> Self {
+        let vertical = crate::dock::vertical();
+        let slot = if vertical { 22.0 } else { SLOT };
         let root = tree.add(parent, Node::new(0.0, 0.0, 0.0, 22.0));
         let well = tree.add(
             root,
@@ -195,15 +206,17 @@ impl Workspaces {
             occupied: Vec::new(),
             ready: false,
             edge_left: Tween::new(0.0, 0.0, Easing::OutCubic),
-            edge_right: Tween::new(SLOT, 0.0, Easing::OutCubic),
+            edge_right: Tween::new(slot, 0.0, Easing::OutCubic),
             highlight_opacity: Tween::new(1.0, FAST, Easing::Linear),
             implicit_width: Tween::new(0.0, NORMAL, Easing::OutCubic),
+            slot,
+            vertical,
         }
     }
 
-    fn width_for(count: usize) -> f32 {
+    fn width_for(&self, count: usize) -> f32 {
         let count = count as f32;
-        (count * SLOT + (count - 1.0) * GAP).max(0.0)
+        (count * self.slot + (count - 1.0) * GAP).max(0.0)
     }
 
     fn active_index(&self) -> Option<usize> {
@@ -214,7 +227,7 @@ impl Workspaces {
         let Some(index) = self.active_index() else {
             return;
         };
-        let target = index as f32 * (SLOT + GAP);
+        let target = index as f32 * (self.slot + GAP);
         let forward = target > self.edge_left.value();
         self.edge_left
             .set_duration(if forward { 360.0 } else { 190.0 });
@@ -222,10 +235,10 @@ impl Workspaces {
             .set_duration(if forward { 190.0 } else { 360.0 });
         if self.ready {
             self.edge_left.set_target(now, target);
-            self.edge_right.set_target(now, target + SLOT);
+            self.edge_right.set_target(now, target + self.slot);
         } else {
             self.edge_left.jump(target);
-            self.edge_right.jump(target + SLOT);
+            self.edge_right.jump(target + self.slot);
         }
     }
 
@@ -285,7 +298,7 @@ impl Workspaces {
         self.active_id = active_id;
         if computed != self.ids {
             self.ids = computed;
-            let width = Self::width_for(self.ids.len());
+            let width = self.width_for(self.ids.len());
             if self.ready {
                 self.implicit_width.set_target(now, width);
             } else {
@@ -377,8 +390,14 @@ impl Workspaces {
         running |= self.implicit_width.tick(now);
         let left = self.edge_left.value();
         let width = self.edge_right.value() - left;
-        tree.set_pos(self.highlight, left, center(22.0, PILL));
-        tree.set_size(self.highlight, width, PILL);
+        if self.vertical {
+            let inset = center(22.0, PILL);
+            tree.set_pos(self.highlight, 0.0, left + inset);
+            tree.set_size(self.highlight, SLOT, width - inset * 2.0);
+        } else {
+            tree.set_pos(self.highlight, left, center(22.0, PILL));
+            tree.set_size(self.highlight, width, PILL);
+        }
         tree.set_opacity(self.highlight, self.highlight_opacity.value());
         tree.set_size(self.well, self.implicit_width.value() + 6.0, 22.0);
         tree.set_visible(self.well, false);
@@ -391,9 +410,13 @@ impl Workspaces {
                 origin_x: SLOT / 2.0,
                 origin_y: 11.0,
             }];
-            entry
-                .chip
-                .place(tree, index as f32 * (SLOT + GAP), 0.0, SLOT);
+            let along = index as f32 * (self.slot + GAP);
+            let (x, y) = if self.vertical {
+                (0.0, along)
+            } else {
+                (along, 0.0)
+            };
+            entry.chip.place(tree, x, y, SLOT);
             running |= entry.chip.tick(tree, now);
         }
         running
@@ -563,6 +586,7 @@ struct Gauge {
     value: String,
     level: f32,
     color: Tween<Color>,
+    text_size: (f32, f32),
 }
 
 fn gauge_spec(value: &str) -> TextSpec {
@@ -607,7 +631,27 @@ impl Gauge {
             value: "…".into(),
             level: 0.0,
             color: Tween::new(color, SLOW, Easing::Linear),
+            text_size: (metrics.width, metrics.height),
         }
+    }
+
+    fn set_value(&mut self, engine: &mut TextEngine, value: String) {
+        if self.value != value {
+            let metrics = engine.measure(&gauge_spec(&value), 1.0);
+            self.text_size = (metrics.width, metrics.height);
+            self.value = value;
+        }
+    }
+
+    fn place_column(&self, tree: &mut Tree, y: f32) {
+        let (width, height) = self.text_size;
+        tree.set_pos(self.ring, center(CELL, RING), y);
+        tree.set_pos(
+            self.text,
+            center(CELL, width),
+            y + RING + 2.0 + center(13.0, height),
+        );
+        tree.set_size(self.text, width, height);
     }
 
     fn tick(&mut self, tree: &mut Tree, now: Millis) -> bool {
@@ -623,6 +667,7 @@ struct Resources {
     cpu: Gauge,
     ram: Gauge,
     width: f32,
+    vertical: bool,
 }
 
 impl Resources {
@@ -644,19 +689,26 @@ impl Resources {
             cpu,
             ram,
             width,
+            vertical: crate::dock::vertical(),
         }
     }
 
-    fn apply(&mut self, model: &BarModel, now: Millis) {
-        self.cpu.value = model
+    fn apply(&mut self, engine: &mut TextEngine, model: &BarModel, now: Millis) {
+        let cpu = model
             .cpu
             .map_or_else(|| "…".to_string(), |cpu| format!("{cpu}%"));
+        self.cpu.set_value(engine, cpu);
         self.cpu.level = model.cpu.map_or(0.0, |cpu| cpu.min(100) as f32 / 100.0);
         if model.ram_total > 0.0 {
-            self.ram.value = format!("{:.1} GiB", model.ram_used);
+            let ram = if self.vertical {
+                format!("{:.1}", model.ram_used)
+            } else {
+                format!("{:.1} GiB", model.ram_used)
+            };
+            self.ram.set_value(engine, ram);
             self.ram.level = (model.ram_used / model.ram_total).clamp(0.0, 1.0) as f32;
         } else {
-            self.ram.value = "…".to_string();
+            self.ram.set_value(engine, "…".to_string());
             self.ram.level = 0.0;
         }
         let color = if model.cpu.is_some_and(|cpu| cpu >= 85) {
@@ -679,6 +731,9 @@ const MEDIA_MAX: f32 = 210.0;
 
 struct MediaChip {
     rect: HoverRect,
+    turn: Option<NodeId>,
+    room: f32,
+    icon_size: (f32, f32),
     icon: NodeId,
     label: SwapText,
     playing: bool,
@@ -723,10 +778,15 @@ impl MediaChip {
             )
             .with_paint(Paint::Text(TextPaint::new(spec))),
         );
+        let turn = crate::dock::vertical().then(|| {
+            let node = tree.add(rect.root, Node::new(0.0, 0.0, 0.0, 0.0));
+            tree.set_transforms(node, &crate::dock::quarter_turn());
+            node
+        });
         let label = SwapText::new(
             tree,
             engine,
-            rect.root,
+            turn.unwrap_or(rect.root),
             "",
             "",
             crate::theme::font(),
@@ -737,6 +797,9 @@ impl MediaChip {
         tree.set_opacity(rect.root, 0.0);
         Self {
             rect,
+            turn,
+            room: MEDIA_MAX,
+            icon_size: (metrics.width, metrics.height),
             icon,
             label,
             playing: false,
@@ -787,6 +850,47 @@ impl MediaChip {
         9.0 + 14.0 + 6.0 + self.label.implicit_width().ceil() + 10.0
     }
 
+    fn length(&self) -> f32 {
+        let label = self.label_length();
+        if self.idle || label < self.label.implicit_width().ceil().min(LABEL_MIN) {
+            return 22.0;
+        }
+        22.0 + 3.0 + label + 8.0
+    }
+
+    fn label_length(&self) -> f32 {
+        self.label
+            .implicit_width()
+            .ceil()
+            .min(self.room - 33.0)
+            .max(0.0)
+    }
+
+    fn place_column(&mut self, tree: &mut Tree, turn: NodeId, x: f32, y: f32) {
+        let length = self.length();
+        tree.set_pos(self.rect.root, x, y);
+        tree.set_size(self.rect.root, CELL, length);
+        let (width, height) = self.icon_size;
+        tree.set_pos(
+            self.icon,
+            center(CELL, width),
+            center(22.0, height) + MEDIA_ICON.1,
+        );
+        let across = self.label.implicit_height().ceil();
+        let along = if length > 22.0 {
+            self.label_length()
+        } else {
+            0.0
+        };
+        let left = crate::dock::snap(x + (CELL + across) / 2.0) - x;
+        let top = crate::dock::snap(y + 25.0) - y;
+        tree.set_pos(turn, left, top);
+        tree.set_size(turn, along, across);
+        tree.set_visible(turn, along > 0.0);
+        self.label.place(tree, 0.0, 0.0, along, across);
+        self.label.apply(tree);
+    }
+
     fn visible(&self) -> bool {
         self.opacity.value() > 0.0
     }
@@ -799,11 +903,14 @@ impl MediaChip {
         let width = self.width();
         tree.set_visible(self.rect.root, self.visible());
         tree.set_opacity(self.rect.root, self.opacity.value());
-        tree.set_size(self.rect.root, width, 22.0);
         tree.set_text(
             self.icon,
             media_icon(self.playing, self.idle, self.ink.value()),
         );
+        if self.turn.is_some() {
+            return running;
+        }
+        tree.set_size(self.rect.root, width, 22.0);
         let height = self.label.implicit_height().ceil();
         self.label.place(
             tree,
@@ -820,6 +927,7 @@ impl MediaChip {
 struct Clock {
     rect: HoverRect,
     label: SwapText,
+    lines: Vec<SwapText>,
 }
 
 impl Clock {
@@ -830,12 +938,13 @@ impl Clock {
         parent: NodeId,
         text: &str,
     ) -> Self {
+        let vertical = crate::dock::vertical();
         let rect = HoverRect::new(tree, input, parent, 0.0, 0.96);
         let mut label = SwapText::new(
             tree,
             engine,
             rect.root,
-            text,
+            if vertical { "" } else { text },
             "",
             crate::theme::icons(),
             11.0,
@@ -843,7 +952,99 @@ impl Clock {
             100000.0,
         );
         label.set_distance(6.0);
-        Self { rect, label }
+        let mut clock = Self {
+            rect,
+            label,
+            lines: Vec::new(),
+        };
+        if vertical {
+            let digits = Self::digits(text);
+            for (index, word) in Self::words(text).into_iter().enumerate() {
+                let size = if index < digits { 13.0 } else { 9.0 };
+                let mut line = SwapText::new(
+                    tree,
+                    engine,
+                    clock.rect.root,
+                    &word,
+                    "",
+                    crate::theme::icons(),
+                    size,
+                    theme::text(),
+                    CELL,
+                );
+                line.set_distance(6.0);
+                clock.lines.push(line);
+            }
+        }
+        clock
+    }
+
+    fn digits(text: &str) -> usize {
+        crate::dock::words(&crate::bar_plain::split_clock(text).0).len()
+    }
+
+    fn words(text: &str) -> Vec<String> {
+        let (time, date) = crate::bar_plain::split_clock(text);
+        let mut words = crate::dock::words(&time);
+        words.extend(crate::dock::words(&date));
+        words.resize(CLOCK_LINES, String::new());
+        words
+    }
+
+    fn set(&mut self, engine: &mut TextEngine, text: &str, now: Millis) {
+        if self.lines.is_empty() {
+            self.label.set(text, "");
+            self.label.flush(engine, now);
+            return;
+        }
+        for (line, word) in self.lines.iter_mut().zip(Self::words(text)) {
+            line.set(&word, "");
+            line.flush(engine, now);
+        }
+    }
+
+    fn advance(&mut self, now: Millis) -> bool {
+        let mut running = self.label.advance(now);
+        for line in &mut self.lines {
+            running |= line.advance(now);
+        }
+        running
+    }
+
+    fn length(&self) -> f32 {
+        let lines: f32 = self.lines.iter().map(Self::step).sum();
+        lines + 8.0
+    }
+
+    fn step(line: &SwapText) -> f32 {
+        if line.implicit_width() <= 0.0 {
+            0.0
+        } else {
+            (line.implicit_height() - 2.0).ceil()
+        }
+    }
+
+    fn place_column(&mut self, tree: &mut Tree, x: f32, y: f32) {
+        let length = self.length();
+        tree.set_pos(self.rect.root, x, y);
+        tree.set_size(self.rect.root, CELL, length);
+        let mut top = 4.0;
+        for line in &mut self.lines {
+            let step = Self::step(line);
+            let width = line.implicit_width().ceil();
+            let height = line.implicit_height().ceil();
+            line.place(
+                tree,
+                center(CELL, width),
+                top + center(step, height),
+                width,
+                height,
+            );
+            line.apply(tree);
+            top += step;
+        }
+        self.label.place(tree, 0.0, 0.0, 0.0, 0.0);
+        self.label.apply(tree);
     }
 
     fn width(&self) -> f32 {
@@ -864,6 +1065,8 @@ impl Clock {
 struct Keyboard {
     rect: HoverRect,
     label: SwapText,
+    row: NodeId,
+    icon: Option<NodeId>,
 }
 
 impl Keyboard {
@@ -889,7 +1092,7 @@ impl Keyboard {
                 layout.height,
             ),
         );
-        if let Some(icon) = icon {
+        let icon = icon.map(|icon| {
             tree.add(
                 row,
                 Node::new(
@@ -899,8 +1102,8 @@ impl Keyboard {
                     KEYS_HEIGHT,
                 )
                 .with_paint(Paint::Svg(SvgPaint::new(icon))),
-            );
-        }
+            )
+        });
         let mut label = SwapText::new(
             tree,
             engine,
@@ -919,7 +1122,26 @@ impl Keyboard {
             16.0,
             14.0,
         );
-        Self { rect, label }
+        Self {
+            rect,
+            label,
+            row,
+            icon,
+        }
+    }
+
+    fn place_column(&mut self, tree: &mut Tree, x: f32, y: f32) {
+        tree.set_pos(self.rect.root, x, y);
+        tree.set_size(self.rect.root, CELL, KEYS_CELL);
+        tree.set_pos(self.row, 0.0, 0.0);
+        tree.set_size(self.row, CELL, KEYS_CELL);
+        if let Some(icon) = self.icon {
+            tree.set_pos(icon, center(CELL, KEYS_WIDTH), 4.0);
+        }
+        let width = self.label.implicit_width().ceil();
+        self.label
+            .place(tree, center(CELL, width), 18.0, width, 14.0);
+        self.label.apply(tree);
     }
 }
 
@@ -946,6 +1168,7 @@ pub struct InkBar {
     bluetooth: Chip,
     audio: Chip,
     battery: Chip,
+    battery_text: Label,
     battery_visible: bool,
     network_visible: bool,
     vpn_visible: bool,
@@ -1071,7 +1294,17 @@ impl InkBar {
             theme::text(),
             "",
         );
-        battery.split_icon(&mut tree, engine);
+        let vertical = crate::dock::vertical();
+        if !vertical {
+            battery.split_icon(&mut tree, engine);
+        }
+        let battery_text = Label::new(
+            &mut tree,
+            engine,
+            battery.root,
+            TextSpec::plain("", crate::theme::icons(), 10.0, theme::text()),
+        );
+        tree.set_visible(battery_text.node, vertical);
         let right_separator = separator(&mut tree, right_row);
         let paused = chip(
             &mut tree,
@@ -1152,6 +1385,7 @@ impl InkBar {
             bluetooth,
             audio,
             battery,
+            battery_text,
             battery_visible: false,
             network_visible: true,
             vpn_visible: false,
@@ -1212,11 +1446,10 @@ impl InkBar {
             model.occupied.clone(),
             now,
         );
-        self.clock.label.set(&model.clock, "");
-        self.clock.label.flush(engine, now);
+        self.clock.set(engine, &model.clock, now);
         self.media
             .apply(engine, &model.media, model.media_chuhtune, now);
-        self.resources.apply(model, now);
+        self.resources.apply(engine, model, now);
         self.keyboard.label.set(&model.keyboard_label, "");
         self.keyboard.label.flush(engine, now);
 
@@ -1285,11 +1518,13 @@ impl InkBar {
                 theme::text()
             },
         );
-        let battery_label = format!(
-            "{} {}%",
-            battery_icon(model.battery_level, model.battery_plugged),
-            model.battery_level
-        );
+        let vertical = crate::dock::vertical();
+        let battery_glyph = battery_icon(model.battery_level, model.battery_plugged);
+        let battery_label = if vertical {
+            battery_glyph.to_string()
+        } else {
+            format!("{battery_glyph} {}%", model.battery_level)
+        };
         let battery_ink = if model.battery_plugged {
             theme::green()
         } else if model.battery_level < 20 {
@@ -1302,7 +1537,11 @@ impl InkBar {
         } else {
             BATTERY_ICON
         };
+        let nudge = if vertical { nudge - 7.0 } else { nudge };
         self.battery.set_icon_style(engine, size, true, nudge);
+        self.battery_text
+            .set_text(engine, &format!("{}%", model.battery_level));
+        self.battery_text.set_color(battery_ink);
         set(&mut self.battery, engine, &battery_label, battery_ink);
         self.battery_visible = model.battery_present;
         self.network_visible = model.available.wifi || model.network_connected;
@@ -1461,18 +1700,14 @@ impl InkBar {
         actions
     }
 
-    fn anchor_x(&self, area: AreaId) -> Option<f64> {
-        let node = self.input.node(area)?;
-        let width = self.tree.get(node)?.width;
-        let mut point = ui::tiny_skia::Point::from_xy(width / 2.0, 0.0);
-        self.tree.device_transform(node).map_point(&mut point);
-        Some(point.x as f64 + (10.0 * crate::theme::scale()).round() as f64)
+    fn anchor(&self, area: AreaId) -> Option<f64> {
+        crate::dock::anchor(&self.tree, self.input.node(area)?, crate::dock::side())
     }
 
     fn open(&self, panel: &'static str, area: AreaId) -> Option<BarAction> {
         Some(BarAction::Open {
             panel,
-            anchor: self.anchor_x(area),
+            anchor: self.anchor(area),
         })
     }
 
@@ -1488,7 +1723,7 @@ impl InkBar {
             return Some(BarAction::Tray {
                 key: icon.key.clone(),
                 right,
-                anchor: self.anchor_x(area),
+                anchor: self.anchor(area),
             });
         }
         if let Some(entry) = self
@@ -1576,7 +1811,7 @@ impl InkBar {
                     anchor_x: origin.x.floor() as i32,
                     anchor_y: origin.y.floor() as i32,
                     anchor_width: chip.width().ceil() as i32,
-                    anchor_height: chip.implicit_height().ceil() as i32,
+                    anchor_height: chip.height().ceil() as i32,
                     width: 0,
                     height: 0,
                 },
@@ -1585,7 +1820,141 @@ impl InkBar {
         None
     }
 
+    fn show_optional(&mut self) {
+        for (node, visible) in [
+            (self.battery.root, self.battery_visible),
+            (self.network.root, self.network_visible),
+            (self.vpn.root, self.vpn_visible),
+            (self.bluetooth.root, self.bluetooth_visible),
+            (self.paused.root, self.paused_visible),
+            (self.left_separator, false),
+            (self.right_separator, false),
+        ] {
+            self.tree.set_visible(node, visible);
+        }
+    }
+
+    fn layout_column(&mut self) {
+        self.show_optional();
+        let tree = &mut self.tree;
+        let thickness = self.width;
+        let x = center(thickness, CELL);
+        let mut marks: [Option<f32>; 8] = [None; 8];
+        tree.set_pos(self.left_row, 0.0, 0.0);
+        tree.set_pos(self.right_row, 0.0, 0.0);
+
+        enum Cell<'a> {
+            Rect(NodeId),
+            Resources(&'a mut Resources),
+            Keyboard(&'a mut Keyboard),
+            Chip(&'a mut Chip, f32),
+        }
+        let mut cells: Vec<(Cell, usize, f32)> = self
+            .tray
+            .iter()
+            .map(|icon| (Cell::Rect(icon.rect.root), 0, 22.0))
+            .collect();
+        cells.push((
+            Cell::Resources(&mut self.resources),
+            1,
+            GAUGE_CELL * 2.0 + 5.0,
+        ));
+        cells.push((Cell::Keyboard(&mut self.keyboard), 2, KEYS_CELL));
+        for (chip, visible, group, height) in [
+            (&mut self.network, self.network_visible, 2, 22.0),
+            (&mut self.vpn, self.vpn_visible, 2, 22.0),
+            (&mut self.bluetooth, self.bluetooth_visible, 2, 22.0),
+            (&mut self.audio, true, 2, 22.0),
+            (&mut self.battery, self.battery_visible, 2, BATTERY_HEIGHT),
+            (&mut self.paused, self.paused_visible, 3, 22.0),
+            (&mut self.bell, true, 3, 22.0),
+            (&mut self.control, true, 3, 22.0),
+        ] {
+            if visible {
+                cells.push((Cell::Chip(chip, height), group, height));
+            }
+        }
+        let gap = |from: usize, to: usize| if from == to { 2.0 } else { SPLIT };
+        let mut total = 0.0;
+        let mut last = None;
+        for (_, group, height) in &cells {
+            total += last.map_or(0.0, |last| gap(last, *group)) + height;
+            last = Some(*group);
+        }
+        let start = self.height - EDGE - PAD - total;
+
+        let mut y = EDGE + PAD;
+        self.launcher.place_sized(tree, x, y, CELL, 22.0);
+        y += 22.0;
+        marks[0] = Some(y + SPLIT / 2.0);
+        y += SPLIT;
+        let length = self.workspaces.implicit_width();
+        tree.set_pos(self.workspaces.root, center(thickness, SLOT), y);
+        tree.set_size(self.workspaces.root, SLOT, length);
+        tree.set_size(self.workspaces.row, SLOT, length);
+        y += length;
+
+        let clock = self.clock.length();
+        let middle = crate::dock::centered_between(self.height, clock, 0.0, start - SPLIT);
+        if self.media.visible()
+            && let Some(turn) = self.media.turn
+        {
+            marks[1] = Some(y + SPLIT / 2.0);
+            y += SPLIT;
+            self.media.room = (middle - SPLIT - y).min(MEDIA_MAX + 33.0);
+            self.media.place_column(tree, turn, x, y);
+            y += self.media.length();
+        }
+        self.clock.place_column(tree, x, middle.max(y + SPLIT));
+
+        let mut y = start;
+        let mut last = None;
+        for (cell, group, height) in cells {
+            if let Some(last) = last {
+                if last != group {
+                    marks[4 + group] = Some(y + SPLIT / 2.0);
+                }
+                y += gap(last, group);
+            }
+            match cell {
+                Cell::Rect(node) => tree.set_pos(node, center(thickness, 23.0), y),
+                Cell::Resources(resources) => {
+                    tree.set_pos(resources.rect.root, x, y);
+                    tree.set_size(resources.rect.root, CELL, height);
+                    resources.cpu.place_column(tree, 4.0);
+                    resources.ram.place_column(tree, 4.0 + GAUGE_CELL);
+                }
+                Cell::Keyboard(keyboard) => keyboard.place_column(tree, x, y),
+                Cell::Chip(chip, height) => chip.place_sized(tree, x, y, CELL, height),
+            }
+            y += height;
+            last = Some(group);
+        }
+        let width = self.battery_text.implicit_width();
+        let height = self.battery_text.implicit_height();
+        self.battery_text.place(
+            tree,
+            center(CELL, width),
+            19.0 + center(13.0, height),
+            width,
+            height,
+        );
+        let separators = crate::style::current().bar.separators;
+        for (node, y) in self.islands.into_iter().zip(marks) {
+            let y = y.filter(|_| separators);
+            tree.set_visible(node, y.is_some());
+            if let Some(y) = y {
+                tree.set_pos(node, center(thickness, MARK), y.round());
+                tree.set_size(node, MARK, 1.0);
+            }
+        }
+    }
+
     fn layout(&mut self) {
+        if crate::dock::vertical() {
+            self.layout_column();
+            return;
+        }
         let tree = &mut self.tree;
         let height = self.height;
         let separators = crate::style::current().bar.separators;
@@ -1731,15 +2100,15 @@ impl InkBar {
             .set_opacity(self.body, (enter * 2.0).clamp(0.0, 1.0));
         self.tree.set_transforms(
             self.body,
-            &[TransformOp::Translate {
-                x: 0.0,
-                y: -26.0 * (1.0 - enter).max(0.0),
-            }],
+            &[crate::dock::toward(
+                crate::dock::current(),
+                26.0 * (1.0 - enter).max(0.0),
+            )],
         );
         running |= self.workspaces.tick(&mut self.tree, now);
         running |= self.resources.tick(&mut self.tree, now);
         running |= self.clock.rect.tick(&mut self.tree, now);
-        running |= self.clock.label.advance(now);
+        running |= self.clock.advance(now);
         running |= self.media.tick(&mut self.tree, now);
         running |= self.keyboard.rect.tick(&mut self.tree, now);
         for icon in &mut self.tray {
@@ -1753,7 +2122,7 @@ impl InkBar {
             x: pulse,
             y: pulse,
             origin_x: battery_width / 2.0,
-            origin_y: 11.0,
+            origin_y: self.battery.height() / 2.0,
         }];
         running |= self.bell_ring.tick(now);
         let bell_width = self.bell.width();

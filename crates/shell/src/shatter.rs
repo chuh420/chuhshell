@@ -5,6 +5,8 @@ use platform::{
 use services::compositor::Placement;
 use ui::{Glitch, anim::Millis};
 
+use crate::dock::Edge;
+
 const DURATION: Millis = 300.0;
 const HOLD: Millis = 40.0;
 const PATIENCE: Millis = 150.0;
@@ -64,17 +66,32 @@ pub fn window_area(place: &Placement, border: i32, output: (i32, i32)) -> Option
     (area.width >= SMALLEST && area.height >= SMALLEST).then_some(area)
 }
 
-pub fn crop(frame: &[u8], width: u32, height: u32, size: (u32, u32)) -> Option<Vec<u8>> {
+pub fn crop(
+    frame: &[u8],
+    width: u32,
+    height: u32,
+    size: (u32, u32),
+    edge: Edge,
+) -> Option<Vec<u8>> {
     let (w, h) = size;
     if w == 0 || h == 0 || width < w || height < h {
         return None;
     }
-    let skip = (height - h) as usize;
+    let skip = if edge == Edge::Bottom {
+        0
+    } else {
+        (height - h) as usize
+    };
+    let shift = if edge == Edge::Left {
+        (width - w) as usize * 4
+    } else {
+        0
+    };
     let row = width as usize * 4;
     let keep = w as usize * 4;
     let mut out = Vec::with_capacity(keep * h as usize);
     for y in 0..h as usize {
-        let at = (skip + y) * row;
+        let at = (skip + y) * row + shift;
         out.extend_from_slice(frame.get(at..at + keep)?);
     }
     Some(out)
@@ -143,7 +160,7 @@ impl Shard {
             return true;
         };
         let image = if self.whole {
-            crop(&frame, width, height, size)
+            crop(&frame, width, height, size, crate::dock::current())
         } else {
             fit(&frame, width, height, size)
         };
@@ -344,12 +361,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn crop_keeps_the_bottom_rows() {
+    fn crop_drops_the_side_of_the_bar() {
         let frame: Vec<u8> = (0..3 * 2 * 4).map(|value| value as u8).collect();
-        let out = crop(&frame, 2, 3, (1, 2));
-        assert_eq!(out, Some(vec![8, 9, 10, 11, 16, 17, 18, 19]));
-        assert_eq!(crop(&frame, 2, 3, (3, 1)), None);
-        assert_eq!(crop(&frame, 2, 3, (0, 1)), None);
+        let out = |edge| crop(&frame, 2, 3, (1, 2), edge);
+        assert_eq!(out(Edge::Top), Some(vec![8, 9, 10, 11, 16, 17, 18, 19]));
+        assert_eq!(out(Edge::Bottom), Some(vec![0, 1, 2, 3, 8, 9, 10, 11]));
+        assert_eq!(
+            crop(&frame, 2, 3, (1, 3), Edge::Left),
+            Some(vec![4, 5, 6, 7, 12, 13, 14, 15, 20, 21, 22, 23])
+        );
+        assert_eq!(crop(&frame, 2, 3, (3, 1), Edge::Top), None);
+        assert_eq!(crop(&frame, 2, 3, (0, 1), Edge::Top), None);
     }
 
     #[test]

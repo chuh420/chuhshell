@@ -12,6 +12,7 @@ use ui::{
 use crate::{
     bar::{BarAction, TooltipTarget},
     bar_plain::{split_clock, split_media},
+    dock::Edge,
     model::BarModel,
     theme,
 };
@@ -25,6 +26,21 @@ const EDGE: f32 = 8.0;
 const SMALL: f32 = 9.0;
 const TRAY: f32 = 15.0;
 const EDGE_LINE: f32 = 2.0;
+const LINES: usize = 6;
+const CELL: f32 = 30.0;
+const STACK_PAD: f32 = 3.0;
+const SPLIT: f32 = 4.0;
+const MARK_DEPTH: f32 = 10.0;
+const MEDIA_MAX: f32 = 230.0;
+const TURNED_MIN: f32 = 24.0;
+const WORKSPACE_GROUP: usize = 1;
+const WORKSPACE_STEP: f32 = GAP;
+const CLOCK_GROUP: usize = 3;
+
+fn pitch(label: &Label) -> f32 {
+    let bars = label.text().starts_with('▂');
+    SMALL + if bars { 4.0 } else { 1.0 }
+}
 const ARCH: [&str; 9] = [
     ".....#.....",
     "....###....",
@@ -107,6 +123,12 @@ struct Part {
     size: f32,
 }
 
+impl Part {
+    fn spec(self) -> TextSpec {
+        TextSpec::plain(self.text, theme::font(), self.size, self.color)
+    }
+}
+
 fn key(text: &str) -> Option<Part> {
     Some(Part {
         text: text.to_string(),
@@ -127,11 +149,14 @@ struct Item {
     slot: Slot,
     root: NodeId,
     area: AreaId,
-    labels: [Label; 3],
+    labels: [Label; LINES],
+    turned: [f32; LINES],
     image: NodeId,
     mark: NodeId,
-    shown: [bool; 3],
+    shown: [bool; LINES],
+    vertical: bool,
     width: f32,
+    height: f32,
     visible: bool,
     hint: String,
     fill: Color,
@@ -185,10 +210,13 @@ impl Item {
             root,
             area,
             labels,
+            turned: [0.0; LINES],
             image,
             mark,
-            shown: [false; 3],
+            shown: [false; LINES],
+            vertical: crate::dock::vertical(),
             width: 0.0,
+            height: ITEM,
             visible: true,
             hint: String::new(),
             fill: Color::TRANSPARENT,
@@ -202,6 +230,10 @@ impl Item {
     }
 
     fn set(&mut self, engine: &mut TextEngine, parts: [Option<Part>; 3]) {
+        if self.vertical {
+            self.set_column(engine, parts);
+            return;
+        }
         for (index, part) in parts.into_iter().enumerate() {
             self.shown[index] = part.as_ref().is_some_and(|part| !part.text.is_empty());
             if let Some(part) = part {
@@ -224,6 +256,130 @@ impl Item {
             Slot::Logo => ARCH[0].len() as f32 * dot() + PAD * 2.0,
             _ => content + INNER * (count - 1.0).max(0.0) + PAD * 2.0,
         };
+    }
+
+    fn set_column(&mut self, engine: &mut TextEngine, parts: [Option<Part>; 3]) {
+        let mut lines: Vec<Part> = Vec::new();
+        for part in parts.into_iter().flatten() {
+            if matches!(self.slot, Slot::Clock | Slot::Paused) {
+                lines.extend(
+                    crate::dock::words(&part.text)
+                        .into_iter()
+                        .map(|text| Part { text, ..part }),
+                );
+            } else if !part.text.is_empty() {
+                lines.push(part);
+            }
+        }
+        lines.truncate(LINES);
+        self.shown = std::array::from_fn(|index| index < lines.len());
+        for (label, part) in self.labels.iter_mut().zip(lines) {
+            label.set_spec(engine, part.spec());
+        }
+        self.width = match self.slot {
+            Slot::Workspace(_) => self.workspace_width(),
+            _ => CELL,
+        };
+        self.height = match self.slot {
+            Slot::Workspace(_) => self.workspace_height(),
+            Slot::Media => ITEM,
+            _ => (self.stack() + STACK_PAD * 2.0).max(ITEM),
+        };
+    }
+
+    fn workspace_width(&self) -> f32 {
+        self.labels[0].implicit_width().ceil() + PAD * 2.0
+    }
+
+    fn workspace_height(&self) -> f32 {
+        ITEM
+    }
+
+    fn finish_column(&self, tree: &mut Tree) {
+        tree.set_pos(self.mark, PAD, self.height - 2.0);
+        tree.set_size(self.mark, (self.width - PAD * 2.0).max(2.0), 2.0);
+    }
+
+    fn stack(&self) -> f32 {
+        self.labels
+            .iter()
+            .zip(self.shown)
+            .filter(|(_, shown)| *shown)
+            .map(|(label, _)| pitch(label))
+            .sum()
+    }
+
+    fn fit(&mut self, room: f32) {
+        let mut left = room.min(MEDIA_MAX);
+        self.height = STACK_PAD * 2.0;
+        for (index, label) in self.labels.iter().enumerate() {
+            if !self.shown[index] {
+                continue;
+            }
+            if index == 0 {
+                self.height += pitch(label);
+                left -= self.height;
+                continue;
+            }
+            let whole = label.implicit_width().ceil();
+            let length = whole.min(left - INNER);
+            if length < whole.min(TURNED_MIN) {
+                self.turned[index] = 0.0;
+                continue;
+            }
+            self.turned[index] = length;
+            self.height += INNER + length;
+            left -= INNER + length;
+        }
+    }
+
+    fn place_column(&mut self, tree: &mut Tree, at: f32, thickness: f32) {
+        let x = center(thickness, self.width).round();
+        let origin = (x, at.round());
+        tree.set_visible(self.root, self.visible);
+        tree.set_pos(self.root, origin.0, origin.1);
+        tree.set_size(self.root, self.width, self.height);
+        tree.set_pos(
+            self.image,
+            center(self.width, TRAY).round(),
+            center(self.height, TRAY).round(),
+        );
+        let media = self.slot == Slot::Media;
+        let mut y = if media {
+            STACK_PAD
+        } else {
+            center(self.height, self.stack())
+        };
+        for (index, label) in self.labels.iter_mut().enumerate() {
+            let turned = media && index > 0;
+            let shown = self.shown[index] && (!turned || self.turned[index] > 0.0);
+            tree.set_visible(label.node, shown);
+            if !shown {
+                continue;
+            }
+            if turned {
+                y += INNER;
+                let length = self.turned[index];
+                crate::dock::place_turned(tree, label, origin, self.width / 2.0, y, length);
+                y += length;
+                continue;
+            }
+            let step = pitch(label);
+            let (width, height) = (
+                label.implicit_width().ceil(),
+                label.implicit_height().ceil(),
+            );
+            let left = center(self.width, width).round();
+            label.place(
+                tree,
+                left,
+                (y + center(step, height)).round(),
+                width,
+                height,
+            );
+            y += step;
+        }
+        self.finish_column(tree);
     }
 
     fn set_image(&mut self, tree: &mut Tree, pixmap: Option<Arc<ui::tiny_skia::Pixmap>>) {
@@ -678,7 +834,155 @@ impl PixelBar {
         self.paint();
     }
 
+    fn layout_column(&mut self, thickness: f32) -> Vec<f32> {
+        let tree = &mut self.tree;
+        let mut marks: Vec<f32> = Vec::new();
+        let shown = |items: &[Item], wanted: fn(usize) -> bool| -> Vec<usize> {
+            (0..items.len())
+                .filter(|index| items[*index].visible && wanted(items[*index].slot.group()))
+                .collect()
+        };
+        let lead = shown(&self.items, |group| group < CLOCK_GROUP);
+        let trail = shown(&self.items, |group| group > CLOCK_GROUP);
+        let gap = |from: usize, to: usize| {
+            if from == to {
+                if from == WORKSPACE_GROUP {
+                    WORKSPACE_STEP
+                } else {
+                    GAP
+                }
+            } else {
+                SPLIT * 2.0 + MARK_DEPTH
+            }
+        };
+        let mut total = 0.0;
+        let mut last = None;
+        for index in &trail {
+            let group = self.items[*index].slot.group();
+            total += last.map_or(0.0, |last| gap(last, group)) + self.items[*index].height;
+            last = Some(group);
+        }
+        let start = self.height - EDGE - total;
+        let clock = self
+            .items
+            .iter()
+            .find(|item| item.slot == Slot::Clock)
+            .map_or(0.0, |item| item.height);
+        let middle = crate::dock::centered_between(self.height, clock, 0.0, start - SPLIT);
+        let mut y = EDGE;
+        let mut last = None;
+        for index in lead {
+            let item = &mut self.items[index];
+            let group = item.slot.group();
+            if let Some(previous) = last {
+                let step = gap(previous, group);
+                if previous != group && previous != 0 {
+                    marks.push(y + SPLIT);
+                }
+                y += step;
+            }
+            if item.slot == Slot::Media {
+                item.fit(middle - SPLIT - y);
+            }
+            item.place_column(tree, y, thickness);
+            y += item.height;
+            last = Some(group);
+        }
+        let middle = middle.max(y + SPLIT);
+        let mut y = start;
+        let mut last = None;
+        for index in trail {
+            let item = &mut self.items[index];
+            let group = item.slot.group();
+            if let Some(previous) = last {
+                if previous != group {
+                    marks.push(y + SPLIT);
+                }
+                y += gap(previous, group);
+            }
+            item.place_column(tree, y, thickness);
+            y += item.height;
+            last = Some(group);
+        }
+        for item in &mut self.items {
+            if item.slot == Slot::Clock {
+                item.place_column(tree, middle, thickness);
+            }
+            if !item.visible {
+                tree.set_visible(item.root, false);
+            }
+        }
+        marks
+    }
+
     fn layout(&mut self) {
+        let edge = crate::dock::current();
+        let line = crate::dock::inner(edge, self.width, self.height, EDGE_LINE);
+        self.tree.set_pos(self.edge, line.x, line.y);
+        self.tree.set_size(self.edge, line.w, line.h);
+        self.tree.set_pos(
+            self.row,
+            if edge == Edge::Right { EDGE_LINE } else { 0.0 },
+            if edge == Edge::Bottom { EDGE_LINE } else { 0.0 },
+        );
+        if edge.vertical() {
+            let thickness = self.width - EDGE_LINE;
+            let marks = self.layout_column(thickness);
+            for (index, mark) in self.marks.iter_mut().enumerate() {
+                let y = marks.get(index).copied();
+                self.tree.set_visible(mark.node, y.is_some());
+                if let Some(y) = y {
+                    let (w, h) = (mark.implicit_width().ceil(), mark.implicit_height().ceil());
+                    let top = (y + center(MARK_DEPTH, h)).round();
+                    mark.place(&mut self.tree, center(thickness, w).round(), top, w, h);
+                }
+            }
+        } else {
+            self.layout_row();
+        }
+        self.place_notch(edge);
+        self.place_logo();
+    }
+
+    fn place_notch(&mut self, edge: Edge) {
+        let active = Slot::Workspace(self.active);
+        let node = self
+            .items
+            .iter()
+            .find(|item| item.slot == active && item.visible)
+            .and_then(|item| self.tree.get(item.root));
+        let Some((x, y, w, h)) = node.map(|node| (node.x, node.y, node.width, node.height)) else {
+            self.tree.set_visible(self.notch, false);
+            return;
+        };
+        let line = crate::dock::inner(edge, self.width, self.height, EDGE_LINE + 2.0);
+        self.tree.set_visible(self.notch, true);
+        if edge.vertical() {
+            self.tree.set_pos(self.notch, line.x, y - 4.0);
+            self.tree.set_size(self.notch, line.w, h + 8.0);
+        } else {
+            self.tree.set_pos(self.notch, x - 4.0, line.y);
+            self.tree.set_size(self.notch, w + 8.0, line.h);
+        }
+    }
+
+    fn place_logo(&mut self) {
+        let unit = dot();
+        let left = if crate::dock::vertical() {
+            ((CELL - ARCH[0].len() as f32 * unit) / 2.0 / unit).floor() * unit
+        } else {
+            PAD
+        };
+        let top = ((ITEM - ARCH.len() as f32 * unit) / 2.0 / unit).floor() * unit;
+        for (node, line, col, len) in &self.logo {
+            self.tree
+                .set_pos(*node, left + *col as f32 * unit, top + *line as f32 * unit);
+            self.tree.set_size(*node, *len as f32 * unit, unit);
+            self.tree.set_fill(*node, crate::cyber::hot());
+        }
+    }
+
+    fn layout_row(&mut self) {
         let height = self.height;
         let bottom = height - EDGE_LINE;
         let tree = &mut self.tree;
@@ -751,7 +1055,6 @@ impl PixelBar {
             x += item.width;
             last_group = Some(group);
         }
-        let mut notch = None;
         for item in &mut self.items {
             if item.slot == Slot::Clock {
                 let x = ((self.width - item.width) / 2.0).round();
@@ -759,10 +1062,6 @@ impl PixelBar {
             }
             if !item.visible {
                 tree.set_visible(item.root, false);
-            }
-            if item.slot == Slot::Workspace(self.active) && item.visible {
-                let pos = tree.get(item.root).map(|node| node.x).unwrap_or(0.0);
-                notch = Some((pos, item.width));
             }
         }
         for (index, mark) in self.marks.iter_mut().enumerate() {
@@ -775,23 +1074,6 @@ impl PixelBar {
             }
         }
         tree.set_size(self.body, self.width, self.height);
-        tree.set_pos(self.edge, 0.0, height - EDGE_LINE);
-        tree.set_size(self.edge, self.width, EDGE_LINE);
-        match notch {
-            Some((x, w)) => {
-                tree.set_visible(self.notch, true);
-                tree.set_pos(self.notch, x - 4.0, height - EDGE_LINE - 2.0);
-                tree.set_size(self.notch, w + 8.0, EDGE_LINE + 2.0);
-            }
-            None => tree.set_visible(self.notch, false),
-        }
-        let unit = dot();
-        let top = ((ITEM - ARCH.len() as f32 * unit) / 2.0 / unit).floor() * unit;
-        for (node, line, col, len) in &self.logo {
-            tree.set_pos(*node, PAD + *col as f32 * unit, top + *line as f32 * unit);
-            tree.set_size(*node, *len as f32 * unit, unit);
-            tree.set_fill(*node, crate::cyber::hot());
-        }
     }
 
     fn selected(&self, slot: &Slot) -> bool {
@@ -823,19 +1105,14 @@ impl PixelBar {
         self.pulse.kick(now, BELL_BURST, 0.8);
     }
 
-    fn anchor_x(&self, area: AreaId) -> Option<f64> {
-        let node = self.input.node(area)?;
-        let width = self.tree.get(node)?.width;
-        let mut point = ui::tiny_skia::Point::from_xy(width / 2.0, 0.0);
-        self.tree.device_transform(node).map_point(&mut point);
-        let side = (crate::style::current().bar.side * theme::scale()).round() as f64;
-        Some(point.x as f64 + side)
+    fn anchor(&self, area: AreaId) -> Option<f64> {
+        crate::dock::anchor(&self.tree, self.input.node(area)?, crate::dock::side())
     }
 
     fn open(&self, panel: &'static str, area: AreaId) -> Option<BarAction> {
         Some(BarAction::Open {
             panel,
-            anchor: self.anchor_x(area),
+            anchor: self.anchor(area),
         })
     }
 
@@ -851,7 +1128,7 @@ impl PixelBar {
             Slot::Tray(key) => Some(BarAction::Tray {
                 key: key.clone(),
                 right,
-                anchor: self.anchor_x(area),
+                anchor: self.anchor(area),
             }),
             Slot::Media => {
                 if right {
@@ -950,7 +1227,7 @@ impl PixelBar {
                 anchor_x: origin.x.floor() as i32,
                 anchor_y: origin.y.floor() as i32,
                 anchor_width: (item.width * scale).ceil() as i32,
-                anchor_height: (ITEM * scale).ceil() as i32,
+                anchor_height: (item.height * scale).ceil() as i32,
                 width: 0,
                 height: 0,
             },

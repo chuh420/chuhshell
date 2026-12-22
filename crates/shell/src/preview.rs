@@ -101,6 +101,7 @@ fn panel_data() -> PanelData {
         theme_scheme: "tonal-spot",
         theme_palette: "gruvbox".into(),
         theme_style: crate::style::current().name,
+        bar_edge: crate::dock::current(),
         cursors: std::sync::Arc::new(crate::cursorctl::CursorData {
             items: [
                 "Bibata-Modern-Classic",
@@ -179,8 +180,18 @@ fn dump() {
     let mut engine = crate::theme::text_engine();
     let scale = crate::theme::scale();
     let bar_style = crate::style::current().bar;
-    let width = (1920.0 - 2.0 * (bar_style.side * scale).round()) as u32;
-    let height = (bar_style.height * scale).ceil() as u32;
+    let edge = std::env::var("CHUHSHELL_PREVIEW_BAR")
+        .ok()
+        .and_then(|name| crate::dock::Edge::parse(&name))
+        .unwrap_or_default();
+    crate::dock::set(edge);
+    let ends = 2.0 * (bar_style.side * scale).round();
+    let depth = crate::dock::thickness(edge);
+    let (width, height) = if edge.vertical() {
+        (depth, (1080.0 - ends) as u32)
+    } else {
+        ((1920.0 - ends) as u32, depth)
+    };
     let mut bar = Bar::new(&mut engine, width, height, &bar_model(), 0.0);
     let mut now = 0.0;
     while now < 2000.0 {

@@ -2,7 +2,7 @@ use std::cell::Cell;
 
 use ui::{Look, Motion, ShadowStyle};
 
-use crate::theme::Fonts;
+use crate::{dock::Edge, theme::Fonts};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Workspaces {
@@ -39,6 +39,7 @@ pub enum Ink {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BarStyle {
     pub height: f32,
+    pub column: f32,
     pub top: f32,
     pub side: f32,
     pub radius: f32,
@@ -232,6 +233,7 @@ pub const INK: Style = Style {
     palette: "gruvbox",
     bar: BarStyle {
         height: 28.0,
+        column: 34.0,
         top: 6.0,
         side: 10.0,
         radius: 10.0,
@@ -303,6 +305,7 @@ pub const PLAIN: Style = Style {
     palette: "graphite",
     bar: BarStyle {
         height: 28.0,
+        column: 36.0,
         top: 0.0,
         side: 0.0,
         radius: 0.0,
@@ -374,6 +377,7 @@ pub const PIXEL: Style = Style {
     palette: "redline",
     bar: BarStyle {
         height: 28.0,
+        column: 36.0,
         top: 0.0,
         side: 0.0,
         radius: 0.0,
@@ -469,7 +473,14 @@ pub fn ink(ink: Ink) -> ui::Color {
     }
 }
 
-pub fn hyprland_lua(apps: &AppStyle) -> String {
+fn motion_style(style: &'static str, edge: Edge) -> &'static str {
+    match style {
+        "slidevert" if edge.vertical() => "slide",
+        style => style,
+    }
+}
+
+pub fn hyprland_lua(apps: &AppStyle, edge: Edge) -> String {
     let mut lua = format!(
         "return {{\n    rounding = {},\n    gaps_in = {},\n    gaps_out = {},\n    border_size = {},\n    shadow = {{ enabled = {}, range = {}, sharp = {}, color = 0x{:08x} }},\n    blur = {},\n",
         apps.rounding,
@@ -502,10 +513,9 @@ pub fn hyprland_lua(apps: &AppStyle) -> String {
                 ));
                 continue;
             }
-            let style = if anim.style.is_empty() {
-                String::new()
-            } else {
-                format!(", style = \"{}\"", anim.style)
+            let style = match motion_style(anim.style, edge) {
+                "" => String::new(),
+                style => format!(", style = \"{style}\""),
             };
             lua.push_str(&format!(
                 "        {{ leaf = \"{}\", enabled = true, speed = {}, bezier = \"{}\"{style} }},\n",
@@ -545,9 +555,9 @@ pub fn kitty_conf(apps: &AppStyle) -> String {
     conf
 }
 
-pub fn app_files(style: &Style) -> Vec<(&'static str, String)> {
+pub fn app_files(style: &Style, edge: Edge) -> Vec<(&'static str, String)> {
     vec![
-        ("hyprland.lua", hyprland_lua(&style.apps)),
+        ("hyprland.lua", hyprland_lua(&style.apps, edge)),
         ("kitty.conf", kitty_conf(&style.apps)),
     ]
 }
@@ -596,14 +606,14 @@ mod tests {
 
     #[test]
     fn app_files_render_tokens() {
-        let lua = hyprland_lua(&INK.apps);
+        let lua = hyprland_lua(&INK.apps, Edge::Top);
         assert!(lua.contains("rounding = 14,"));
         assert!(lua.contains(
             "shadow = { enabled = true, range = 18, sharp = false, color = 0x55141414 },"
         ));
         assert!(lua.contains("blur = true,"));
         assert!(!lua.contains("animations"));
-        let plain = hyprland_lua(&PLAIN.apps);
+        let plain = hyprland_lua(&PLAIN.apps, Edge::Top);
         assert!(plain.contains(
             "{ name = \"plainOut\", spec = { type = \"bezier\", points = { {0.25, 1}, {0.5, 1} } } },"
         ));
@@ -613,7 +623,7 @@ mod tests {
         assert!(plain.contains(
             "{ leaf = \"windowsIn\", enabled = true, speed = 2.4, bezier = \"plainOut\", style = \"gnomed\" },"
         ));
-        let pixel = hyprland_lua(&PIXEL.apps);
+        let pixel = hyprland_lua(&PIXEL.apps, Edge::Top);
         assert!(pixel.contains(
             "{ leaf = \"windowsIn\", enabled = false, speed = 1, bezier = \"default\" },"
         ));
@@ -621,9 +631,16 @@ mod tests {
         assert!(pixel.contains(
             "{ leaf = \"fadeOut\", enabled = true, speed = 1.2, bezier = \"pixelHold\" },"
         ));
+        assert!(pixel.contains("style = \"slidevert\""));
+        let side = hyprland_lua(&PIXEL.apps, Edge::Left);
+        assert!(side.contains("style = \"slide\"") && !side.contains("slidevert"));
+        assert_eq!(
+            hyprland_lua(&PLAIN.apps, Edge::Left),
+            hyprland_lua(&PLAIN.apps, Edge::Top)
+        );
         assert!(kitty_conf(&PIXEL.apps).contains("cursor_blink_interval 0.5 step-end\n"));
         assert!(kitty_conf(&PLAIN.apps).contains("cursor_trail 0\n"));
-        assert!(hyprland_lua(&PLAIN.apps).contains("rounding = 0,"));
+        assert!(hyprland_lua(&PLAIN.apps, Edge::Top).contains("rounding = 0,"));
         assert_eq!(kitty_conf(&INK.apps), "");
         assert!(kitty_conf(&PIXEL.apps).starts_with("font_family Spleen 8x16\n"));
         assert!(kitty_conf(&PIXEL.apps).contains("font_size 12\n"));
@@ -631,7 +648,7 @@ mod tests {
             kitty_conf(&PIXEL.apps).contains("map ctrl+shift+equal change_font_size all +12\n")
         );
         assert!(!kitty_conf(&PLAIN.apps).contains("font_size"));
-        assert_eq!(app_files(&PIXEL).len(), 2);
+        assert_eq!(app_files(&PIXEL, Edge::Top).len(), 2);
     }
 
     #[test]

@@ -28,6 +28,41 @@ impl Mode {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Edge {
+    #[default]
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+impl Edge {
+    pub const ALL: [Edge; 4] = [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Edge::Top => "top",
+            Edge::Bottom => "bottom",
+            Edge::Left => "left",
+            Edge::Right => "right",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Edge> {
+        Edge::ALL.into_iter().find(|edge| edge.name() == value)
+    }
+
+    pub fn next(self) -> Edge {
+        let index = Edge::ALL.iter().position(|edge| *edge == self).unwrap_or(0);
+        Edge::ALL[(index + 1) % Edge::ALL.len()]
+    }
+
+    pub fn vertical(self) -> bool {
+        matches!(self, Edge::Left | Edge::Right)
+    }
+}
+
 pub const SCHEMES: &[&str] = &[
     "tonal-spot",
     "content",
@@ -71,6 +106,7 @@ pub struct Profile {
     pub cursor_size: Option<u32>,
     pub cursor_animation: Option<bool>,
     pub cursor_colors: Option<bool>,
+    pub bar: Option<Edge>,
 }
 
 impl Profile {
@@ -95,6 +131,7 @@ impl Profile {
                 .and_then(|size| u32::try_from(size).ok()),
             cursor_animation: flag("cursorAnimation"),
             cursor_colors: flag("cursorColors"),
+            bar: text("bar").as_deref().and_then(Edge::parse),
         }
     }
 
@@ -123,6 +160,9 @@ impl Profile {
         }
         if let Some(colors) = self.cursor_colors {
             map.insert("cursorColors".into(), colors.into());
+        }
+        if let Some(bar) = self.bar {
+            map.insert("bar".into(), bar.name().into());
         }
         serde_json::Value::Object(map)
     }
@@ -166,6 +206,16 @@ impl Settings {
 
     pub fn remember(&mut self, style: &str, palette: &str) {
         self.profile_mut(style).palette = Some(palette.to_string());
+    }
+
+    pub fn bar_of(&self, style: &str) -> Edge {
+        self.profile_of(style)
+            .and_then(|profile| profile.bar)
+            .unwrap_or_default()
+    }
+
+    pub fn set_bar(&mut self, style: &str, edge: Edge) {
+        self.profile_mut(style).bar = Some(edge);
     }
 
     pub fn store(&mut self, style: &str, profile: Profile) {

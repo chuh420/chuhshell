@@ -70,7 +70,9 @@ pub fn startup() -> Option<String> {
             (Config::default(), Some(err))
         }
     };
-    crate::style::select_initial(services::theme::read_settings().style.as_deref(), &config);
+    let settings = services::theme::read_settings();
+    crate::style::select_initial(settings.style.as_deref(), &config);
+    crate::dock::set(settings.bar_of(crate::style::current().name));
     crate::theme::apply_config(&config);
     config::set(config);
     error
@@ -164,6 +166,7 @@ impl App {
         log::info!("config reloaded");
         let restyled = previous.theme.style != next.theme.style && crate::style::select(&next);
         if restyled {
+            crate::dock::set(self.theme.bar_edge());
             self.save_style();
             crate::themectl::write_style_files(crate::style::current(), self.theme.mode, true);
         }

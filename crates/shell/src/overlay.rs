@@ -10,6 +10,7 @@ use ui::{
 
 use crate::{
     bar::TooltipTarget,
+    dock::Edge,
     panels::{
         PanelAction, PanelData, audio::AudioPanel, battery::BatteryPanel,
         bluetooth::BluetoothPanel, calendar::CalendarPanel, clipboard::ClipboardPanel,
@@ -172,24 +173,18 @@ pub fn panel_height(p: &str, available: f64, tray_tall: bool, wifi_prompt: bool)
     (available - 70.0).min(value)
 }
 
-pub fn panel_x(p: &str, w: f64, available: f64, anchor: f64) -> f64 {
+pub fn panel_place(p: &str, size: (f64, f64), screen: (f64, f64), anchor: f64) -> (f64, f64) {
     if CENTERED.contains(&p) {
-        return (available - w) / 2.0;
+        let middle = (screen.1 - size.1) / 2.0;
+        let y = if p == "power" {
+            middle - 20.0
+        } else {
+            130f64.min(middle)
+        };
+        return ((screen.0 - size.0) / 2.0, y);
     }
-    if ANCHORED.contains(&p) && anchor != 0.0 {
-        return (anchor - w / 2.0).max(14.0).min(available - w - 14.0);
-    }
-    available - w - 14.0
-}
-
-pub fn panel_y(p: &str, h: f64, available: f64) -> f64 {
-    if p == "power" {
-        return (available - h) / 2.0 - 20.0;
-    }
-    if CENTERED.contains(&p) {
-        return 130f64.min((available - h) / 2.0);
-    }
-    crate::style::current().card.top
+    let anchor = Some(anchor).filter(|anchor| ANCHORED.contains(&p) && *anchor != 0.0);
+    crate::dock::panel(crate::dock::current(), size, screen, anchor)
 }
 
 pub fn layer_config(output: OutputId) -> LayerConfig {
@@ -916,8 +911,7 @@ impl Overlay {
         if kind == "control" && self.media {
             vh = (vh + MEDIA_EXTRA).min(sh as f64 - 70.0);
         }
-        let x = panel_x(kind, vw, sw as f64, self.anchor);
-        let y = panel_y(kind, vh, sh as f64);
+        let (x, y) = panel_place(kind, (vw, vh), (sw as f64, sh as f64), self.anchor);
         Some((
             x as f32,
             y as f32,
@@ -979,29 +973,36 @@ impl Overlay {
         let rule = ruled();
         let glitch = glitched();
         let (line, body) = rule_phases(r);
+        let edge = crate::dock::current();
+        let area = crate::dock::Area { x, y, w, h };
         let (gx, gy, gw, gh, transforms) = if glitch {
             (x, y, w, h, Vec::new())
         } else if rule {
+            let edge = if centered { Edge::Top } else { edge };
             let pivot = if anchored {
-                ((self.anchor as f32 - x) / (w * scale).max(1.0)).clamp(0.0, 1.0)
+                crate::dock::pivot(edge, area, scale, self.anchor as f32)
             } else if centered {
                 0.5
             } else {
                 0.92
             };
-            let gw = w * line;
-            let gh = (h * body).max(RULE_THICK);
-            (x + (w - gw) * scale * pivot, y, gw, gh, Vec::new())
+            let (length, depth) = crate::dock::spread(edge, area);
+            let grown = crate::dock::grow(
+                edge,
+                area,
+                scale,
+                length * line,
+                (depth * body).max(RULE_THICK),
+                pivot,
+            );
+            (grown.x, grown.y, grown.w, grown.h, Vec::new())
         } else if fade {
             (
                 x,
                 y,
                 w,
                 h,
-                vec![TransformOp::Translate {
-                    x: 0.0,
-                    y: -FADE_SHIFT * (1.0 - r),
-                }],
+                vec![crate::dock::toward(edge, FADE_SHIFT * (1.0 - r))],
             )
         } else if split {
             (
@@ -1009,10 +1010,12 @@ impl Overlay {
                 y,
                 w,
                 h,
-                vec![TransformOp::Translate {
-                    x: 0.0,
-                    y: -(y / scale + h + 16.0) * (1.0 - r),
-                }],
+                vec![crate::dock::toward(
+                    edge,
+                    (crate::dock::clearance(edge, area, scale, self.size.unwrap_or_default())
+                        + 16.0)
+                        * (1.0 - r),
+                )],
             )
         } else if centered {
             let zoom = 0.88 + 0.12 * r;
@@ -1036,14 +1039,21 @@ impl Overlay {
             )
         } else {
             let pivot = if anchored {
-                ((self.anchor as f32 - x) / (w * scale).max(1.0)).clamp(0.0, 1.0)
+                crate::dock::pivot(edge, area, scale, self.anchor as f32)
             } else {
                 0.92
             };
-            let seed = SEED.min(w);
-            let gw = seed + (w - seed) * r;
-            let gh = (h * r).max(0.0);
-            (x + (w - gw) * scale * pivot, y, gw, gh, Vec::new())
+            let (length, depth) = crate::dock::spread(edge, area);
+            let seed = SEED.min(length);
+            let grown = crate::dock::grow(
+                edge,
+                area,
+                scale,
+                seed + (length - seed) * r,
+                (depth * r).max(0.0),
+                pivot,
+            );
+            (grown.x, grown.y, grown.w, grown.h, Vec::new())
         };
         let tree = &mut self.tree;
         tree.set_pos(self.card, gx, gy);
@@ -1106,6 +1116,7 @@ impl Overlay {
             frame.set_visible(tree, false);
         }
         let shift = (gx - x) / scale;
+        let rise = (gy - y) / scale;
         let module = MODULE.contains(&self.content_panel.as_str());
         let margin =
             if split || ((plain() || crate::cyber::active()) && self.content_panel == "control") {
@@ -1119,7 +1130,7 @@ impl Overlay {
             } / crate::theme::scale();
         let cw = w - margin * 2.0;
         let ch = h - margin * 2.0;
-        tree.set_pos(self.content, margin - shift, margin);
+        tree.set_pos(self.content, margin - shift, margin - rise);
         tree.set_size(self.content, cw, ch);
         let reveal_opacity = if rule {
             (body * 1.6).clamp(0.0, 1.0)
@@ -1659,16 +1670,18 @@ mod tests {
         let w = panel_width("control", 1920.0);
         let h = panel_height("control", 1080.0, false, false);
         assert_eq!((w, h), (520.0, 580.0));
-        assert_eq!(panel_x("control", w, 1920.0, 0.0), 1386.0);
-        assert_eq!(panel_y("control", h, 1080.0), 58.0);
+        assert_eq!(
+            panel_place("control", (w, h), (1920.0, 1080.0), 0.0),
+            (1386.0, 58.0)
+        );
     }
 
     #[test]
     fn anchored_panels_follow_anchor() {
-        assert_eq!(panel_x("audio", 468.0, 1920.0, 1700.0), 1438.0);
-        assert_eq!(panel_x("audio", 468.0, 1920.0, 100.0), 14.0);
-        assert_eq!(panel_x("launcher", 720.0, 1920.0, 0.0), 600.0);
-        assert_eq!(panel_y("launcher", 650.0, 1080.0), 130.0);
-        assert_eq!(panel_y("power", 290.0, 1080.0), 375.0);
+        let place = |p, w, h, anchor| panel_place(p, (w, h), (1920.0, 1080.0), anchor);
+        assert_eq!(place("audio", 468.0, 492.0, 1700.0).0, 1438.0);
+        assert_eq!(place("audio", 468.0, 492.0, 100.0).0, 14.0);
+        assert_eq!(place("launcher", 720.0, 650.0, 0.0), (600.0, 130.0));
+        assert_eq!(place("power", 640.0, 290.0, 0.0), (640.0, 375.0));
     }
 }

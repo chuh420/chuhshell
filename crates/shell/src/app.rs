@@ -13,8 +13,8 @@ use calloop::{
     timer::{TimeoutAction, TimeoutFuture, Timer},
 };
 use platform::{
-    Damage, Edges, Event, InputRegion, KeyEvent, KeyboardMode, Layer, LayerConfig, OutputId,
-    Platform, PointerEvent, PointerKind, SurfaceId,
+    Damage, Event, InputRegion, KeyEvent, KeyboardMode, Layer, LayerConfig, OutputId, Platform,
+    PointerEvent, PointerKind, SurfaceId,
 };
 use services::{
     audio::{self, AudioHandle, AudioState},
@@ -127,26 +127,19 @@ pub struct App {
 }
 
 fn bar_config(output: OutputId) -> LayerConfig {
-    let bar = crate::style::current().bar;
-    let top = (bar.top * crate::theme::scale()).round() as i32;
-    let side = (bar.side * crate::theme::scale()).round() as i32;
-    let height = (bar.height * crate::theme::scale()).ceil() as u32;
+    let edge = crate::dock::current();
+    let strip = crate::dock::strip(edge);
     LayerConfig {
         namespace: "material-bar".into(),
         layer: Layer::Top,
-        anchor: Edges {
-            top: true,
-            bottom: false,
-            left: true,
-            right: true,
-        },
-        margin_top: top,
-        margin_right: side,
-        margin_bottom: 0,
-        margin_left: side,
-        width: 0,
-        height,
-        exclusive_zone: height as i32,
+        anchor: strip.anchor,
+        margin_top: strip.top,
+        margin_right: strip.right,
+        margin_bottom: strip.bottom,
+        margin_left: strip.left,
+        width: strip.width,
+        height: strip.height,
+        exclusive_zone: crate::dock::thickness(edge) as i32,
         keyboard: KeyboardMode::None,
         input: InputRegion::Full,
         output: Some(output),
@@ -877,6 +870,24 @@ impl App {
                             Err(err) => Reply::Error(err),
                         };
                     }
+                    Some("bar") => {
+                        let current = crate::dock::current();
+                        let edge = match args.get(2).map(String::as_str) {
+                            None => return Reply::Ok(current.name().to_string()),
+                            Some("next") => current.next(),
+                            Some(name) => match crate::dock::Edge::parse(name) {
+                                Some(edge) => edge,
+                                None => {
+                                    return Reply::Error(format!(
+                                        "unknown bar position: {name} (one of {})",
+                                        crate::dock::Edge::ALL.map(|edge| edge.name()).join(", ")
+                                    ));
+                                }
+                            },
+                        };
+                        self.set_bar_edge(edge);
+                        return Reply::Ok(String::new());
+                    }
                     Some("palette") => {
                         let Some(name) = args.get(2) else {
                             return Reply::Ok(self.theme.palette.clone());
@@ -939,6 +950,7 @@ impl App {
             "themeScheme": self.theme.scheme,
             "themePalette": self.theme.palette,
             "themeStyle": crate::style::current().name,
+            "barPosition": crate::dock::current().name(),
         })
         .to_string()
     }
@@ -1014,6 +1026,7 @@ impl App {
             theme_scheme: self.theme.scheme,
             theme_palette: self.theme.palette.clone(),
             theme_style: crate::style::current().name,
+            bar_edge: crate::dock::current(),
             theme_auto_preview: self.theme.auto_preview,
             dnd: self.state.dnd,
             notifications: self.notes.list.clone(),
@@ -1199,6 +1212,7 @@ impl App {
                     log::warn!("style: {err}");
                 }
             }
+            PanelAction::BarEdge(edge) => self.set_bar_edge(edge),
             PanelAction::ThemePalette(name) => {
                 if let Err(err) = self.set_theme_palette(&name) {
                     log::warn!("theme: {err}");
@@ -1474,6 +1488,14 @@ impl App {
         self.overlay.panel.clear();
         self.teardown_overlay();
         if let Some(surface) = self.osd.detach() {
+            self.platform.destroy_surface(surface);
+        }
+        if let Some(surface) = self
+            .notes
+            .view
+            .as_mut()
+            .and_then(crate::popups::Popups::detach)
+        {
             self.platform.destroy_surface(surface);
         }
         let outputs: Vec<OutputId> = self.bars.keys().copied().collect();
