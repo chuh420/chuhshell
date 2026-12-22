@@ -222,6 +222,7 @@ dependencies = [
 [[package]]
 name = "chuhui"
 version = "0.1.0"
+source = "git+https://github.com/chuh420/chuhui?rev=9bba1b1d3e556ec33493d9782ae94defad377f87#9bba1b1d3e556ec33493d9782ae94defad377f87"
 dependencies = [
  "chuhui-platform",
  "cosmic-text",
@@ -233,6 +234,7 @@ dependencies = [
 [[package]]
 name = "chuhui-platform"
 version = "0.1.0"
+source = "git+https://github.com/chuh420/chuhui?rev=9bba1b1d3e556ec33493d9782ae94defad377f87#9bba1b1d3e556ec33493d9782ae94defad377f87"
 dependencies = [
  "calloop",
  "calloop-wayland-source",

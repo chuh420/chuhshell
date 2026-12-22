@@ -12,8 +12,8 @@ description = "A Wayland desktop shell for Hyprland, niri and sway"
 publish = false
 
 [workspace.dependencies]
-platform = { package = "chuhui-platform", path = "../chuhui/crates/platform" }
-ui = { package = "chuhui", path = "../chuhui/crates/ui" }
+platform = { package = "chuhui-platform", git = "https://github.com/chuh420/chuhui", rev = "9bba1b1d3e556ec33493d9782ae94defad377f87" }
+ui = { package = "chuhui", git = "https://github.com/chuh420/chuhui", rev = "9bba1b1d3e556ec33493d9782ae94defad377f87" }
 services = { path = "crates/services" }
 config = { path = "crates/config" }
 calloop = { version = "0.14.5", features = ["signals", "executor"] }
