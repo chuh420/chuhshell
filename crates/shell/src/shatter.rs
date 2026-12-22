@@ -1,41 +1,44 @@
 use platform::{
     CaptureId, Damage, Edges, InputRegion, KeyboardMode, Layer, LayerConfig, OutputId, Platform,
-    SurfaceId,
+    Rect, SurfaceId,
 };
+use services::compositor::Placement;
 use ui::{Glitch, anim::Millis};
 
 const DURATION: Millis = 300.0;
 const HOLD: Millis = 40.0;
 const PATIENCE: Millis = 150.0;
 
-fn layer_config(output: OutputId) -> LayerConfig {
+const SMALLEST: i32 = 48;
+const MOST: usize = 6;
+
+fn layer_config(output: OutputId, area: Option<Rect>) -> LayerConfig {
     LayerConfig {
         namespace: "material-shatter".into(),
         layer: Layer::Top,
         anchor: Edges {
             top: true,
-            bottom: true,
+            bottom: area.is_none(),
             left: true,
-            right: true,
+            right: area.is_none(),
         },
-        margin_top: 0,
+        margin_top: area.map_or(0, |area| area.y),
         margin_right: 0,
         margin_bottom: 0,
-        margin_left: 0,
-        width: 0,
-        height: 0,
-        exclusive_zone: 0,
+        margin_left: area.map_or(0, |area| area.x),
+        width: area.map_or(0, |area| area.width as u32),
+        height: area.map_or(0, |area| area.height as u32),
+        exclusive_zone: if area.is_some() { -1 } else { 0 },
         keyboard: KeyboardMode::None,
         input: InputRegion::Empty,
         output: Some(output),
     }
 }
 
-#[derive(Default)]
-pub struct Shatter {
-    surface: Option<SurfaceId>,
-    output: Option<OutputId>,
+struct Shard {
+    surface: SurfaceId,
     capture: Option<CaptureId>,
+    whole: bool,
     size: Option<(u32, u32)>,
     frame: Option<(u32, u32, Vec<u8>)>,
     image: Vec<u8>,
@@ -44,7 +47,21 @@ pub struct Shatter {
     start: Option<Millis>,
     last: Option<Glitch>,
     seed: u64,
+}
+
+#[derive(Default)]
+pub struct Shatter {
+    shards: Vec<Shard>,
     workspace: Option<i32>,
+}
+
+pub fn window_area(place: &Placement, border: i32, output: (i32, i32)) -> Option<Rect> {
+    let left = (place.x - border).max(0);
+    let top = (place.y - border).max(0);
+    let right = (place.x + place.width + border).min(output.0);
+    let bottom = (place.y + place.height + border).min(output.1);
+    let area = Rect::new(left, top, right - left, bottom - top);
+    (area.width >= SMALLEST && area.height >= SMALLEST).then_some(area)
 }
 
 pub fn crop(frame: &[u8], width: u32, height: u32, size: (u32, u32)) -> Option<Vec<u8>> {
@@ -59,6 +76,26 @@ pub fn crop(frame: &[u8], width: u32, height: u32, size: (u32, u32)) -> Option<V
     for y in 0..h as usize {
         let at = (skip + y) * row;
         out.extend_from_slice(frame.get(at..at + keep)?);
+    }
+    Some(out)
+}
+
+pub fn fit(frame: &[u8], width: u32, height: u32, size: (u32, u32)) -> Option<Vec<u8>> {
+    let (w, h) = (size.0 as usize, size.1 as usize);
+    let (width, height) = (width as usize, height as usize);
+    if w == 0 || h == 0 || width == 0 || height == 0 || frame.len() < width * height * 4 {
+        return None;
+    }
+    if (w, h) == (width, height) {
+        return Some(frame.to_vec());
+    }
+    let mut out = Vec::with_capacity(w * h * 4);
+    for y in 0..h {
+        let row = y * height / h * width;
+        for x in 0..w {
+            let at = (row + x * width / w) * 4;
+            out.extend_from_slice(&frame[at..at + 4]);
+        }
     }
     Some(out)
 }
@@ -94,9 +131,62 @@ pub fn glitch(elapsed: Millis, seed: u64) -> Option<Glitch> {
     })
 }
 
+impl Shard {
+    fn begin(&mut self, platform: &mut Platform, now: Millis) -> bool {
+        if self.start.is_some() {
+            return true;
+        }
+        let Some(size) = self.size else {
+            return true;
+        };
+        let Some((width, height, frame)) = self.frame.take() else {
+            return true;
+        };
+        let image = if self.whole {
+            crop(&frame, width, height, size)
+        } else {
+            fit(&frame, width, height, size)
+        };
+        let Some(image) = image else {
+            return false;
+        };
+        self.image = image;
+        self.start = Some(now);
+        self.draw(platform, now)
+    }
+
+    fn draw(&mut self, platform: &mut Platform, now: Millis) -> bool {
+        let (Some(start), Some((width, height))) = (self.start, self.size) else {
+            return !self.stale(now);
+        };
+        let Some(fx) = glitch(now - start, self.seed) else {
+            return false;
+        };
+        if self.last == Some(fx) {
+            platform.schedule_frame(self.surface);
+            return true;
+        }
+        ui::glitch::apply(
+            &self.image,
+            &mut self.post,
+            width as usize,
+            height as usize,
+            &fx,
+        );
+        let full = Damage::full(width as i32, height as i32);
+        platform.present(self.surface, &self.post, &full, true);
+        self.last = Some(fx);
+        true
+    }
+
+    fn stale(&self, now: Millis) -> bool {
+        self.start.is_none() && now - self.requested > PATIENCE
+    }
+}
+
 impl Shatter {
     pub fn owns(&self, surface: SurfaceId) -> bool {
-        self.surface == Some(surface)
+        self.shards.iter().any(|shard| shard.surface == surface)
     }
 
     pub fn workspace_changed(
@@ -108,132 +198,144 @@ impl Shatter {
         now: Millis,
     ) {
         let previous = self.workspace.replace(workspace);
-        if previous.is_none_or(|id| id == workspace) || !left_windows {
+        if previous.is_none_or(|id| id == workspace) {
             return;
         }
-        if self.surface.is_some() && self.start.is_none() && now - self.requested > PATIENCE {
-            self.finish(platform);
-        }
-        if !crate::cyber::active() || !platform.can_capture() || self.surface.is_some() {
-            return;
-        }
-        let Some(output) = output else {
+        self.retire(platform, |shard| !shard.whole || shard.stale(now));
+        let Some(output) = output.filter(|_| left_windows) else {
             return;
         };
-        let Some(capture) = platform.capture(output, None) else {
+        if self.shards.is_empty() {
+            self.shatter(platform, output, None, now);
+        }
+    }
+
+    pub fn window_changed(
+        &mut self,
+        platform: &mut Platform,
+        output: OutputId,
+        area: Rect,
+        now: Millis,
+    ) {
+        self.retire(platform, |shard| shard.stale(now));
+        if self.shards.len() < MOST && !self.shards.iter().any(|shard| shard.whole) {
+            self.shatter(platform, output, Some(area), now);
+        }
+    }
+
+    fn shatter(
+        &mut self,
+        platform: &mut Platform,
+        output: OutputId,
+        area: Option<Rect>,
+        now: Millis,
+    ) {
+        if !crate::cyber::active() || !platform.can_capture() {
+            return;
+        }
+        let Some(capture) = platform.capture(output, area) else {
             return;
         };
-        self.surface = Some(platform.create_layer_surface(&layer_config(output)));
-        self.output = Some(output);
-        self.capture = Some(capture);
-        self.requested = now;
-        self.seed = (now as u64).wrapping_mul(0x9e37_79b9) ^ workspace as u64;
+        let place = area.map_or(0, |area| (area.x as u64) << 16 | area.y as u64);
+        self.shards.push(Shard {
+            surface: platform.create_layer_surface(&layer_config(output, area)),
+            capture: Some(capture),
+            whole: area.is_none(),
+            size: None,
+            frame: None,
+            image: Vec::new(),
+            post: Vec::new(),
+            requested: now,
+            start: None,
+            last: None,
+            seed: (now as u64).wrapping_mul(0x9e37_79b9) ^ place,
+        });
     }
 
-    pub fn configure(&mut self, platform: &mut Platform, width: u32, height: u32, now: Millis) {
-        self.size = Some((width, height));
-        self.begin(platform, now);
-    }
-
-    pub fn captured(&mut self, platform: &mut Platform, id: CaptureId, now: Millis) -> bool {
-        if self.capture != Some(id) {
-            return false;
-        }
-        self.capture = None;
-        match platform.take_capture(id) {
-            Some(capture) => {
-                self.frame = Some((capture.width, capture.height, capture.pixels));
-                self.begin(platform, now);
+    fn retire(&mut self, platform: &mut Platform, done: impl Fn(&Shard) -> bool) {
+        let before = self.shards.len();
+        self.shards.retain(|shard| {
+            let done = done(shard);
+            if done {
+                platform.destroy_surface(shard.surface);
             }
-            None => self.finish(platform),
+            !done
+        });
+        if self.shards.len() != before && self.shards.is_empty() {
+            crate::memory::trim();
         }
-        true
+    }
+
+    fn update(
+        &mut self,
+        platform: &mut Platform,
+        surface: SurfaceId,
+        step: impl FnOnce(&mut Shard, &mut Platform) -> bool,
+    ) {
+        let Some(shard) = self
+            .shards
+            .iter_mut()
+            .find(|shard| shard.surface == surface)
+        else {
+            return;
+        };
+        if !step(shard, platform) {
+            self.retire(platform, |shard| shard.surface == surface);
+        }
+    }
+
+    pub fn configure(
+        &mut self,
+        platform: &mut Platform,
+        surface: SurfaceId,
+        width: u32,
+        height: u32,
+        now: Millis,
+    ) {
+        self.update(platform, surface, |shard, platform| {
+            shard.size = Some((width, height));
+            shard.begin(platform, now)
+        });
+    }
+
+    fn capturing(&self, id: CaptureId) -> Option<SurfaceId> {
+        self.shards
+            .iter()
+            .find(|shard| shard.capture == Some(id))
+            .map(|shard| shard.surface)
+    }
+
+    pub fn captured(&mut self, platform: &mut Platform, id: CaptureId, now: Millis) {
+        let capture = platform.take_capture(id);
+        let Some(surface) = self.capturing(id) else {
+            return;
+        };
+        self.update(platform, surface, |shard, platform| {
+            shard.capture = None;
+            let Some(capture) = capture else {
+                return false;
+            };
+            shard.frame = Some((capture.width, capture.height, capture.pixels));
+            shard.begin(platform, now)
+        });
     }
 
     pub fn failed(&mut self, platform: &mut Platform, id: CaptureId) -> bool {
-        if self.capture != Some(id) {
+        let Some(surface) = self.capturing(id) else {
             return false;
-        }
-        self.capture = None;
-        self.finish(platform);
+        };
+        self.update(platform, surface, |_, _| false);
         true
     }
 
-    fn begin(&mut self, platform: &mut Platform, now: Millis) {
-        if self.start.is_some() {
-            return;
-        }
-        let (Some(size), Some((width, height, frame))) = (self.size, self.frame.take()) else {
-            return;
-        };
-        match crop(&frame, width, height, size) {
-            Some(image) => {
-                self.image = image;
-                self.start = Some(now);
-                self.last = None;
-                self.draw(platform, now);
-            }
-            None => self.finish(platform),
-        }
-    }
-
-    pub fn draw(&mut self, platform: &mut Platform, now: Millis) {
-        let Some(surface) = self.surface else {
-            return;
-        };
-        let Some(start) = self.start else {
-            if now - self.requested > PATIENCE {
-                self.finish(platform);
-            }
-            return;
-        };
-        let Some((width, height)) = self.size else {
-            return;
-        };
-        let Some(fx) = glitch(now - start, self.seed) else {
-            self.finish(platform);
-            return;
-        };
-        if self.last == Some(fx) {
-            platform.schedule_frame(surface);
-            return;
-        }
-        ui::glitch::apply(
-            &self.image,
-            &mut self.post,
-            width as usize,
-            height as usize,
-            &fx,
-        );
-        let full = Damage::full(width as i32, height as i32);
-        platform.present(surface, &self.post, &full, true);
-        self.last = Some(fx);
+    pub fn draw(&mut self, platform: &mut Platform, surface: SurfaceId, now: Millis) {
+        self.update(platform, surface, |shard, platform| {
+            shard.draw(platform, now)
+        });
     }
 
     pub fn closed(&mut self, surface: SurfaceId) {
-        if self.owns(surface) {
-            self.surface = None;
-            self.reset();
-        }
-    }
-
-    fn reset(&mut self) {
-        self.output = None;
-        self.capture = None;
-        self.size = None;
-        self.frame = None;
-        self.image = Vec::new();
-        self.post = Vec::new();
-        self.start = None;
-        self.last = None;
-        crate::memory::trim();
-    }
-
-    fn finish(&mut self, platform: &mut Platform) {
-        if let Some(surface) = self.surface.take() {
-            platform.destroy_surface(surface);
-        }
-        self.reset();
+        self.shards.retain(|shard| shard.surface != surface);
     }
 }
 
@@ -248,6 +350,44 @@ mod tests {
         assert_eq!(out, Some(vec![8, 9, 10, 11, 16, 17, 18, 19]));
         assert_eq!(crop(&frame, 2, 3, (3, 1)), None);
         assert_eq!(crop(&frame, 2, 3, (0, 1)), None);
+    }
+
+    #[test]
+    fn fit_samples_a_scaled_capture() {
+        let frame: Vec<u8> = (0..4u8).flat_map(|value| [value; 4]).collect();
+        assert_eq!(fit(&frame, 4, 1, (4, 1)), Some(frame.clone()));
+        assert_eq!(
+            fit(&frame, 4, 1, (2, 1)),
+            Some(vec![0, 0, 0, 0, 2, 2, 2, 2])
+        );
+        assert_eq!(fit(&frame, 4, 1, (0, 1)), None);
+        assert_eq!(fit(&frame, 4, 2, (4, 1)), None);
+    }
+
+    #[test]
+    fn window_area_includes_the_border_and_stays_on_the_output() {
+        let place = |x, y, width, height| Placement {
+            x,
+            y,
+            width,
+            height,
+            ..Placement::default()
+        };
+        let output = (1920, 1080);
+        assert_eq!(
+            window_area(&place(10, 40, 600, 400), 2, output),
+            Some(Rect::new(8, 38, 604, 404))
+        );
+        assert_eq!(
+            window_area(&place(0, 0, 1920, 1080), 2, output),
+            Some(Rect::new(0, 0, 1920, 1080))
+        );
+        assert_eq!(
+            window_area(&place(1800, -100, 400, 300), 2, output),
+            Some(Rect::new(1798, 0, 122, 202))
+        );
+        assert_eq!(window_area(&place(10, 40, 20, 400), 2, output), None);
+        assert_eq!(window_area(&place(3000, 40, 600, 400), 2, output), None);
     }
 
     #[test]

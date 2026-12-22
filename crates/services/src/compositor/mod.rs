@@ -5,7 +5,15 @@ pub mod sway;
 #[cfg(test)]
 mod properties;
 
-use std::{io, sync::OnceLock, thread, time::Duration};
+use std::{
+    io,
+    sync::{
+        OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread,
+    time::Duration,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -66,9 +74,20 @@ impl State {
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Placement {
+    pub output: String,
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
     State(State),
+    WindowOpened(Placement),
+    WindowClosed(Placement),
     Keyboard(Keyboard),
     ConfigReloaded,
 }
@@ -76,6 +95,16 @@ pub enum Event {
 pub type Callback = dyn Fn(Event) + Send;
 
 const RETRY: Duration = Duration::from_secs(2);
+
+static TRACK_WINDOWS: AtomicBool = AtomicBool::new(false);
+
+pub fn track_windows(track: bool) {
+    TRACK_WINDOWS.store(track, Ordering::Relaxed);
+}
+
+fn tracks_windows() -> bool {
+    TRACK_WINDOWS.load(Ordering::Relaxed)
+}
 
 pub fn detect_from(env: impl Fn(&str) -> bool) -> Option<Kind> {
     if env("HYPRLAND_INSTANCE_SIGNATURE") {

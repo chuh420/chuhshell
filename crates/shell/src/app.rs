@@ -468,6 +468,10 @@ impl App {
                 }
                 self.update_live_pause();
             }
+            compositor::Event::WindowOpened(place) | compositor::Event::WindowClosed(place) => {
+                self.shatter_window(&place);
+                return;
+            }
             compositor::Event::Keyboard(keyboard) => {
                 let changed =
                     self.state.keyboard_initialized && keyboard.name != self.state.keyboard.name;
@@ -486,6 +490,22 @@ impl App {
             }
         }
         self.sync();
+    }
+
+    fn shatter_window(&mut self, place: &compositor::Placement) {
+        let Some(output) = self.output_by_name(&place.output) else {
+            return;
+        };
+        let Some(desc) = self.platform.output_desc(output) else {
+            return;
+        };
+        let border = crate::style::current().apps.border as i32;
+        let size = (desc.width, desc.height);
+        if let Some(area) = crate::shatter::window_area(place, border, size) {
+            let now = self.now();
+            self.shatter
+                .window_changed(&mut self.platform, output, area, now);
+        }
     }
 
     fn power(&mut self, power: PowerState) {
@@ -1621,7 +1641,7 @@ impl App {
                 }
                 if self.shatter.owns(surface) {
                     self.shatter
-                        .configure(&mut self.platform, width, height, now);
+                        .configure(&mut self.platform, surface, width, height, now);
                     return;
                 }
                 if self.overlay.owns(surface) {
@@ -1678,7 +1698,7 @@ impl App {
                     return;
                 }
                 if self.shatter.owns(surface) {
-                    self.shatter.draw(&mut self.platform, now);
+                    self.shatter.draw(&mut self.platform, surface, now);
                     return;
                 }
                 if self.tooltips.owns(surface) {

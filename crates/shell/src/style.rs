@@ -159,19 +159,19 @@ const PIXEL_TERMINAL: &[&str] = &[
 const PIXEL_CURVES: &[(&str, [f32; 4])] = &[
     ("pixelOut", [0.2, 1.0, 0.3, 1.0]),
     ("pixelDrop", [0.6, 0.0, 0.2, 1.0]),
-    ("pixelCut", [0.9, 0.0, 1.0, 0.3]),
+    ("pixelHold", [1.0, 0.0, 1.0, 0.0]),
     ("pixelLinear", [0.0, 0.0, 1.0, 1.0]),
 ];
 
 const PIXEL_MOTION: &[Anim] = &[
     anim("global", 2.0, "pixelOut", ""),
     anim("windows", 2.0, "pixelOut", ""),
-    anim("windowsIn", 1.8, "pixelOut", "slide top"),
-    anim("windowsOut", 1.4, "pixelCut", "gnomed"),
-    anim("windowsMove", 1.6, "pixelOut", ""),
+    off("windowsIn"),
+    anim("windowsOut", 1.2, "pixelHold", "popin 100%"),
+    anim("windowsMove", 1.6, "pixelDrop", ""),
     anim("fade", 0.6, "pixelLinear", ""),
-    anim("fadeIn", 0.6, "pixelLinear", ""),
-    off("fadeOut"),
+    anim("fadeIn", 1.2, "pixelHold", ""),
+    anim("fadeOut", 1.2, "pixelHold", ""),
     off("fadeSwitch"),
     off("fadeDim"),
     off("border"),
@@ -426,6 +426,7 @@ pub fn current() -> Style {
 }
 
 pub fn set_current(style: Style) -> bool {
+    services::compositor::track_windows(style.reveal == Reveal::Glitch);
     CURRENT.with(|cell| cell.replace(style)) != style
 }
 
@@ -613,14 +614,12 @@ mod tests {
             "{ leaf = \"windowsIn\", enabled = true, speed = 2.4, bezier = \"plainOut\", style = \"gnomed\" },"
         ));
         let pixel = hyprland_lua(&PIXEL.apps);
-        assert!(
-            pixel.contains(
-                "{ leaf = \"fadeOut\", enabled = false, speed = 1, bezier = \"default\" },"
-            )
-        );
+        assert!(pixel.contains(
+            "{ leaf = \"windowsIn\", enabled = false, speed = 1, bezier = \"default\" },"
+        ));
         assert!(pixel.ends_with("    },\n}\n"));
         assert!(pixel.contains(
-            "{ leaf = \"windowsIn\", enabled = true, speed = 1.8, bezier = \"pixelOut\", style = \"slide top\" },"
+            "{ leaf = \"fadeOut\", enabled = true, speed = 1.2, bezier = \"pixelHold\" },"
         ));
         assert!(kitty_conf(&PIXEL.apps).contains("cursor_blink_interval 0.5 step-end\n"));
         assert!(kitty_conf(&PLAIN.apps).contains("cursor_trail 0\n"));
