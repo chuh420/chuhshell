@@ -31,6 +31,10 @@ German = "DE"
 French = "FR"
 
 [theme]
+# used when the palette belongs to the current style
+# ink: gruvbox, ember, lavender, glacier, catppuccin-mocha, nord, tokyo-night, rose-pine, everforest
+# plain: graphite, paper, sepia, slate, moss
+# pixel: redline, acid, netrunner, synth, amber
 name = "gruvbox"
 # style = "ink"
 # auto = false

@@ -16,10 +16,10 @@ chuhshell is in beta. I built it for my own desktop and then moved every persona
 
 ## features
 
-- **bar**: one body split into groups by thin separators, with workspaces (kanji numerals for 1 to 10), the playing track, clock, CPU and RAM rings, keyboard layout, Wi-Fi, VPN, Bluetooth, volume, battery and tray.
+- **bar**: workspaces, the playing track, clock, CPU and RAM, keyboard layout, Wi-Fi, VPN, Bluetooth, volume, battery and tray, split into groups. each style draws its own bar.
 - **control center**: CPU, RAM and battery rings, network and Bluetooth tiles, switches for keep awake, do not disturb, the microphone and wallpaper colors, volume and brightness sliders, a media card, shortcuts to notifications, clipboard, screenshots, wallpapers, lock and the power menu.
 - **media**: any MPRIS player shows up in the bar and the control center with cover art, play, pause, next and previous.
-- **launcher**: a search box and a result list that slide down from the top of the screen, Unicode search over desktop entries, pinned and hidden apps, terminal entries in your terminal, every app in its own `app.slice` scope.
+- **launcher**: Unicode search over desktop entries, pinned and hidden apps, terminal entries in your terminal, every app in its own `app.slice` scope.
 - **notifications**: a full `org.freedesktop.Notifications` server with actions, images, markup, history and do not disturb.
 - **tray**: StatusNotifierItem host with dbusmenu submenus.
 - **Wi-Fi and Bluetooth**: iwd or NetworkManager, and BlueZ, with scan, connect, forget, a password agent and pairing prompts.
@@ -28,12 +28,44 @@ chuhshell is in beta. I built it for my own desktop and then moved every persona
 - **battery**: UPower details, level and power history, power profiles.
 - **clipboard**: cliphist history with image thumbnails.
 - **wallpapers**: a gallery with search, live wallpapers through mpvpaper, a circle reveal on apply and an optional palette from the wallpaper through matugen.
-- **styles**: three looks that change the whole shell, independent of the palette. `ink` is the default: rounded cards, soft shadows, kanji decoration and expressive motion. `plain` is a quiet monochrome desktop with its own bar, control center and launcher: hairlines instead of cards, icons with values in JetBrains Mono, numbered workspace boxes, switch tiles that invert when on, thin sliders with square knobs and the accent color only in small status marks. `pixel` draws with no antialiasing, in the embedded unscii font, with hard shadows, 2 px frames and stepped motion. a style also sets window rounding, gaps, borders, shadows and blur in Hyprland and the kitty font (see [files](#files)).
-- **themes**: a panel with style chips, nine built-in palettes (including the shell's own ember, lavender and glacier), wallpaper colors and their matugen scheme, per-color overrides, and app color files rendered from your matugen templates for static palettes too.
+- **styles**: `ink`, `plain` and `pixel` change the whole shell, from the bar to the motion, and carry over to Hyprland and kitty. see [styles](#styles).
+- **themes**: a panel with style chips, the palettes of the current style (19 in total), wallpaper colors and their matugen scheme, per-color overrides, and app color files rendered from your matugen templates for static palettes too.
 - **cursors**: a cursor theme picker in the themes panel that can recolor themes to the current palette.
 - **calendar**, **power menu** and a **system** panel with cores, temperatures, disk, load and top processes.
-- **look**: in `ink`, thin corners (`general.corners`) and Japanese words next to the panel titles and calendar weekdays as decoration. the kanji come from an embedded Noto Sans CJK JP subset, so no CJK font is needed.
-- **motion**: panels grow out of their bar chip, content and lists cascade in, clicks send a ripple from the pointer. the curves are the Material 3 expressive set.
+
+## styles
+
+pick a style in the themes panel, with `chuhshell msg theme style NAME` or with `theme.style` in the config.
+
+![bars of plain and pixel](docs/screenshots/bars.webp)
+
+### ink
+
+the default, and the one in the [screenshots](#screenshots) below. rounded cards, soft shadows, kanji numerals for workspaces and Japanese words next to panel titles and weekdays. panels grow out of their bar chip, content cascades in and clicks send a ripple from the pointer, on the Material 3 expressive curves. the kanji come from an embedded font, so you need no CJK font.
+
+palettes: gruvbox, ember, lavender, glacier, catppuccin-mocha, nord, tokyo-night, rose-pine, everforest.
+
+### plain
+
+monochrome and square. JetBrains Mono for all text, hairlines in place of cards, outlined buttons that invert when selected, thin sliders. red marks what is dangerous or low. a panel opens as a line drawn from its bar chip that unrolls downward, and nothing bounces.
+
+![plain in the graphite and paper palettes](docs/screenshots/plain.webp)
+
+palettes: graphite, paper (light), sepia, slate, moss.
+
+### pixel
+
+a glitching terminal in Departure Mono, with no antialiasing. the bar is a row of readouts, the control center has segmented meters, and panel frames have slices knocked out of place with shards falling off. panels, notifications and the OSD arrive and leave through band shifts, RGB split and scanlines. on Hyprland, the windows of a workspace you leave break apart over the next one.
+
+![pixel in the redline palette, settled and opening](docs/screenshots/pixel.webp)
+
+palettes: redline, acid, netrunner, synth, amber.
+
+### what a style remembers
+
+each style keeps its last palette, color mode, matugen scheme, wallpaper and cursor. switch away and back, and you get them as you left them.
+
+a style also sets window rounding, gaps, borders, shadows, blur and animations in Hyprland, and the font, cursor, padding and tabs in kitty. `ink` leaves your kitty settings and Hyprland animations alone. both need two lines in your configs, see [style files](#style-files).
 
 ## screenshots
 
@@ -73,11 +105,12 @@ to build:
 - Rust 1.99 or newer
 - PipeWire headers and clang (for the `pipewire` crate bindings)
 - libxkbcommon
+- network access for the first build: cargo fetches the toolkit, [chuhui](https://github.com/chuh420/chuhui), from GitHub
 
 to run:
 
 - Hyprland, niri or sway
-- fonts: Adwaita Sans and JetBrainsMono Nerd Font (or set your own in the config)
+- fonts: Adwaita Sans and JetBrainsMono Nerd Font, plus JetBrains Mono for `plain` (or set your own in the config). the pixel fonts are embedded
 - PipeWire with WirePlumber (`wpctl`)
 
 optional, each one turns on a feature:
@@ -154,7 +187,7 @@ pinned = ["kitty", "firefox"]      # matched against desktop file ids, shown fir
 "English (US)" = "US"              # layout name fragment = label
 
 [theme]
-name = "nord"                      # gruvbox, ember, lavender, glacier, catppuccin-mocha, nord, tokyo-night, rose-pine, everforest
+name = "graphite"                  # a palette of the style below; see styles for the names
 style = "plain"                    # ink, plain, pixel
 auto = false                       # colors from the wallpaper through matugen
 scheme = "tonal-spot"              # tonal-spot, content, fidelity, vibrant, rainbow, neutral
@@ -184,15 +217,45 @@ commands and hooks run through `sh -c`.
 | path | content |
 | --- | --- |
 | `~/.config/chuhshell/config.toml` | config |
-| `~/.local/state/chuhshell/` | wallpaper, theme mode, cursor, hidden and pinned apps, battery history, VPN favorites and recent countries |
+| `~/.local/state/chuhshell/` | wallpaper, theme mode, what each style remembers, cursor, hidden and pinned apps, battery history, VPN favorites and recent countries |
 | `~/.local/state/chuhshell/theme/` | matugen output in `auto/`, your static snapshots, and `current` linking to one of them |
 | `~/.local/state/chuhshell/style/` | `hyprland.lua` and `kitty.conf` for the current style |
-| `~/.local/share/fonts/chuhshell/` | the unscii font, installed for the terminal when you pick `pixel` |
+| `~/.local/share/fonts/chuhshell/` | Spleen 8x16, installed for the terminal when you pick `pixel` |
 | `~/.cache/chuhshell/` | previews, posters, clipboard thumbnails |
 
 in auto mode the shell renders its own color template plus every file in `theme.templates` into `theme/auto/`. for a static palette it fills the same templates with that palette's colors into `theme/<name>/`. a palette picked in the themes panel is remembered and wins over `theme.name` at startup. point your apps at `~/.local/state/chuhshell/theme/current/` and reload them from the `theme_changed` hook.
 
-a style picked in the themes panel or with `theme style` is remembered the same way and wins over `theme.style` at startup. the shell rewrites `style/hyprland.lua` and `style/kitty.conf` when the style changes and then runs the `theme_changed` hook. `hyprland.lua` returns a table with `rounding`, `gaps_in`, `gaps_out`, `border_size`, `shadow` (`enabled`, `range`, `sharp`, `color`) and `blur`; read it from your Hyprland Lua config with `dofile` and fall back to your own values. `kitty.conf` is empty unless the style wants its own terminal font; add `include ~/.local/state/chuhshell/style/kitty.conf` after your font settings.
+the palette in `theme.name` applies when it belongs to the current style. otherwise the style uses its own default: gruvbox, graphite or redline.
+
+### style files
+
+a style you pick is remembered and wins over `theme.style` at startup. the shell rewrites `style/hyprland.lua` and `style/kitty.conf` when their content changes and then runs the `theme_changed` hook, so reload both apps from it.
+
+`hyprland.lua` returns a table. read it from your Hyprland Lua config and fall back to your own values:
+
+| key | value |
+| --- | --- |
+| `rounding`, `gaps_in`, `gaps_out`, `border_size` | numbers |
+| `shadow` | `enabled`, `range`, `sharp`, `color` |
+| `blur` | boolean |
+| `curves` | list of `name` and `spec` for `hl.curve`; missing in `ink` |
+| `animations` | list of tables for `hl.animation`; missing in `ink` |
+
+```lua
+local ok, style = pcall(dofile, os.getenv("HOME") .. "/.local/state/chuhshell/style/hyprland.lua")
+if not ok then style = {} end
+hl.config({ general = { gaps_in = style.gaps_in or 6 }, decoration = { rounding = style.rounding or 14 } })
+for _, curve in ipairs(style.curves or {}) do hl.curve(curve.name, curve.spec) end
+for _, animation in ipairs(style.animations or {}) do hl.animation(animation) end
+```
+
+put the kitty file last in `kitty.conf`, so it can override your cursor and padding:
+
+```
+include ~/.local/state/chuhshell/style/kitty.conf
+```
+
+it is empty in `ink`. `pixel` sets the font to 16 px and makes the zoom keys step by whole cells, because a pixel font blurs between them.
 
 ## usage
 
@@ -216,7 +279,7 @@ running `chuhshell` with no arguments starts the shell. a second instance exits 
 | `tray ID` | open a tray item menu |
 | `theme [auto\|static\|toggle]` | wallpaper colors on or off |
 | `theme scheme [NAME\|next]` | pick the matugen scheme |
-| `theme palette [NAME]` | pick a static palette, or print the current one |
+| `theme palette [NAME]` | pick a palette of the current style, or print the current one |
 | `theme style [NAME\|next]` | pick a style (`ink`, `plain`, `pixel`), or print the current one |
 | `inspect` | print the shell state as JSON |
 
@@ -236,10 +299,10 @@ in the launcher, `Ctrl + P` or a right click pins the selected app to the top or
 | crate | role |
 | --- | --- |
 | `config` | XDG paths and the TOML config |
-| `platform` | Wayland: outputs, layer surfaces, subsurfaces, popups, shm buffers, damage, input, cursor shape, idle inhibit |
-| `ui` | toolkit: node tree, layout, tiny-skia painting, cosmic-text text, animations with Qt easing, springs and bezier curves, widgets |
 | `services` | compositors, PipeWire, UPower, iwd, NetworkManager, BlueZ, logind, notifications, tray, MPRIS players, apps, clipboard, wallpapers, themes, Proton VPN |
 | `shell` | the binary: shell state, surfaces, panels and IPC |
+
+Wayland surfaces, painting, text and widgets come from [chuhui](https://github.com/chuh420/chuhui), a CPU-rendered toolkit that started in this repository. `Cargo.toml` pins its commit.
 
 calloop drives everything on one thread. zbus futures run on its executor, and each image decode or file scan runs on its own short-lived thread. the shell repaints only damaged regions after frame callbacks and frees surfaces you close.
 
@@ -259,7 +322,17 @@ to look at a change without restarting your shell, render the bar and panels to 
 CHUHSHELL_PREVIEW_DIR=/tmp/preview cargo test -p shell dump -- --ignored
 ```
 
-`CHUHSHELL_PREVIEW_PANELS=control,calendar` picks the panels and `CHUHSHELL_PREVIEW_UNTIL=200` stops the clock at 200 ms to catch a frame of the open animation.
+`CHUHSHELL_PREVIEW_PANELS=control,calendar` picks the panels and `CHUHSHELL_PREVIEW_UNTIL=200` stops the clock at 200 ms to catch a frame of the open animation. `CHUHSHELL_PREVIEW_STYLE=pixel` and `CHUHSHELL_PREVIEW_PALETTE=acid` pick the style and the palette.
+
+to build against a local checkout of the toolkit, patch it for one command:
+
+```sh
+cargo build \
+  --config 'patch."https://github.com/chuh420/chuhui".chuhui.path="../chuhui/crates/ui"' \
+  --config 'patch."https://github.com/chuh420/chuhui".chuhui-platform.path="../chuhui/crates/platform"'
+```
+
+this rewrites `Cargo.lock`; restore it before you commit. after pushing the toolkit change, put its commit into both `rev` keys in `Cargo.toml`.
 
 the kanji decor font is a subset of Noto Sans CJK JP in `crates/shell/assets/decor.otf`. after adding a word to `crates/shell/src/decor.rs`, rebuild the subset with `tools/decor-font`. it needs python-fonttools and reads `NotoSansCJK-Medium.ttc` from noto-fonts-cjk; pass another source font as the first argument. the script takes every non-ASCII character outside the tests in `decor.rs` and stops when the source font lacks one. add the new word to `all_text()` too, so `cargo test` checks the embedded font.
 
@@ -279,4 +352,10 @@ to see the lab in the shell, start it with `CHUHSHELL_NETWORK_BUS=unix:path=/run
 
 licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option.
 
-the embedded decor font is a subset of Noto Sans CJK JP under the SIL Open Font License 1.1, see [decor-font-license.txt](crates/shell/assets/decor-font-license.txt). the embedded pixel font is unscii-16 by Viznut, in the public domain, see [pixel-font-license.txt](crates/shell/assets/pixel-font-license.txt).
+three fonts are embedded in the binary:
+
+| font | used for | license |
+| --- | --- | --- |
+| a subset of Noto Sans CJK JP | kanji in `ink` | [SIL Open Font License 1.1](crates/shell/assets/decor-font-license.txt) |
+| Departure Mono by Helena Zhang | the shell in `pixel` | [SIL Open Font License 1.1](crates/shell/assets/pixel-font-license.txt) |
+| Spleen 8x16 by Frederic Cambus | kitty in `pixel` | [BSD 2-Clause](crates/shell/assets/terminal-font-license.txt) |

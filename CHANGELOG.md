@@ -6,14 +6,18 @@ this file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### added
 
-- styles: `ink` (the look so far), `plain` (monochrome, hairlines, its own bar, control center and launcher) and `pixel` (unscii font, no antialiasing, hard shadows, frames, stepped motion). the style is independent of the palette and is picked in the themes panel, with `chuhshell msg theme style` or with `theme.style`.
-- styles reach the apps: `style/hyprland.lua` with rounding, gaps, border, shadow and blur, and `style/kitty.conf` with the terminal font, rewritten on a style change before the `theme_changed` hook runs.
+- styles: `ink` (the look so far), `plain` (monochrome, hairlines, JetBrains Mono, a line that unrolls into a panel) and `pixel` (Departure Mono, no antialiasing, fractured frames, glitch motion). `plain` and `pixel` have their own bar and control center. pick a style in the themes panel, with `chuhshell msg theme style` or with `theme.style`.
+- palettes per style: graphite, paper, sepia, slate and moss for `plain`; redline, acid, netrunner, synth and amber for `pixel`. the nine earlier palettes belong to `ink`.
+- each style remembers its palette, color mode, matugen scheme, wallpaper and cursor.
+- `pixel` breaks up the windows of the workspace you leave, from a screen capture through wlr-screencopy. it skips workspaces with no windows.
+- styles reach the apps: `style/hyprland.lua` with rounding, gaps, border, shadow, blur, curves and animations, and `style/kitty.conf` with the font, cursor, padding and tabs. the shell rewrites them before the `theme_changed` hook runs.
 - music panel for chuhtune from the bar media chip.
 
 ### changed
 
+- the themes panel and `theme palette` offer only the palettes of the current style. `theme.name` applies when its palette belongs to that style.
 - `[fonts]` keys and `general.corners` are optional overrides on top of the style.
-- the toolkit lives in its own repository, chuhui.
+- the toolkit lives in its own repository, [chuhui](https://github.com/chuh420/chuhui), pinned by commit.
 
 ## [0.1.0] - 2026-11-20
 
