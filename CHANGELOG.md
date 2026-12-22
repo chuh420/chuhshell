@@ -8,7 +8,8 @@ this file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 - styles: `ink` (the look so far), `plain` (monochrome, hairlines, JetBrains Mono, a line that unrolls into a panel) and `pixel` (Departure Mono, no antialiasing, fractured frames, glitch motion). `plain` and `pixel` have their own bar and control center. pick a style in the themes panel, with `chuhshell msg theme style` or with `theme.style`.
 - palettes per style: graphite, paper, sepia, slate and moss for `plain`; redline, acid, netrunner, synth and amber for `pixel`. the nine earlier palettes belong to `ink`.
-- each style remembers its palette, color mode, matugen scheme, wallpaper and cursor.
+- each style remembers its palette, color mode, matugen scheme, wallpaper, cursor and bar position.
+- bar position: top, bottom, left or right, from the themes panel or `chuhshell msg theme bar`. on the sides the modules stack in the same order; panels, tooltips, notifications and the OSD follow the bar.
 - `pixel` breaks up the windows of the workspace you leave, from a screen capture through wlr-screencopy. it skips workspaces with no windows.
 - styles reach the apps: `style/hyprland.lua` with rounding, gaps, border, shadow, blur, curves and animations, and `style/kitty.conf` with the font, cursor, padding and tabs. the shell rewrites them before the `theme_changed` hook runs.
 - music panel for chuhtune from the bar media chip.

@@ -16,7 +16,7 @@ chuhshell is in beta. I built it for my own desktop and then moved every persona
 
 ## features
 
-- **bar**: workspaces, the playing track, clock, CPU and RAM, keyboard layout, Wi-Fi, VPN, Bluetooth, volume, battery and tray, split into groups. each style draws its own bar.
+- **bar**: workspaces, the playing track, clock, CPU and RAM, keyboard layout, Wi-Fi, VPN, Bluetooth, volume, battery and tray, split into groups. each style draws its own bar. it sits on any screen edge: pick one in the themes panel, and each style keeps its own.
 - **control center**: CPU, RAM and battery rings, network and Bluetooth tiles, switches for keep awake, do not disturb, the microphone and wallpaper colors, volume and brightness sliders, a media card, shortcuts to notifications, clipboard, screenshots, wallpapers, lock and the power menu.
 - **media**: any MPRIS player shows up in the bar and the control center with cover art, play, pause, next and previous.
 - **launcher**: Unicode search over desktop entries, pinned and hidden apps, terminal entries in your terminal, every app in its own `app.slice` scope.
@@ -280,6 +280,7 @@ running `chuhshell` with no arguments starts the shell. a second instance exits 
 | `theme [auto\|static\|toggle]` | wallpaper colors on or off |
 | `theme scheme [NAME\|next]` | pick the matugen scheme |
 | `theme palette [NAME]` | pick a palette of the current style, or print the current one |
+| `theme bar [top\|bottom\|left\|right\|next]` | move the bar to a screen edge, or print the current one |
 | `theme style [NAME\|next]` | pick a style (`ink`, `plain`, `pixel`), or print the current one |
 | `inspect` | print the shell state as JSON |
 
