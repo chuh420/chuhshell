@@ -62,6 +62,7 @@ pub struct CardStyle {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AppStyle {
+    pub cursor_stretch: bool,
     pub rounding: u32,
     pub gaps_in: u32,
     pub gaps_out: u32,
@@ -256,6 +257,7 @@ pub const INK: Style = Style {
     surfaces: Surfaces::Ink,
     accents: Accents::Palette,
     apps: AppStyle {
+        cursor_stretch: true,
         rounding: 14,
         gaps_in: 6,
         gaps_out: 14,
@@ -328,6 +330,7 @@ pub const PLAIN: Style = Style {
     surfaces: Surfaces::Plain,
     accents: Accents::Mono,
     apps: AppStyle {
+        cursor_stretch: true,
         rounding: 0,
         gaps_in: 4,
         gaps_out: 8,
@@ -400,6 +403,7 @@ pub const PIXEL: Style = Style {
     surfaces: Surfaces::Pixel,
     accents: Accents::Palette,
     apps: AppStyle {
+        cursor_stretch: false,
         rounding: 0,
         gaps_in: 4,
         gaps_out: 10,
@@ -431,6 +435,7 @@ pub fn current() -> Style {
 
 pub fn set_current(style: Style) -> bool {
     services::compositor::track_windows(style.reveal == Reveal::Glitch);
+    services::cursors::set_stretch(style.apps.cursor_stretch);
     CURRENT.with(|cell| cell.replace(style)) != style
 }
 
@@ -482,7 +487,7 @@ fn motion_style(style: &'static str, edge: Edge) -> &'static str {
 
 pub fn hyprland_lua(apps: &AppStyle, edge: Edge) -> String {
     let mut lua = format!(
-        "return {{\n    rounding = {},\n    gaps_in = {},\n    gaps_out = {},\n    border_size = {},\n    shadow = {{ enabled = {}, range = {}, sharp = {}, color = 0x{:08x} }},\n    blur = {},\n",
+        "return {{\n    rounding = {},\n    gaps_in = {},\n    gaps_out = {},\n    border_size = {},\n    shadow = {{ enabled = {}, range = {}, sharp = {}, color = 0x{:08x} }},\n    blur = {},\n    cursor_stretch = {},\n",
         apps.rounding,
         apps.gaps_in,
         apps.gaps_out,
@@ -492,6 +497,7 @@ pub fn hyprland_lua(apps: &AppStyle, edge: Edge) -> String {
         apps.shadow_sharp,
         apps.shadow_color,
         apps.blur,
+        apps.cursor_stretch,
     );
     if !apps.curves.is_empty() {
         lua.push_str("    curves = {\n");
@@ -612,6 +618,8 @@ mod tests {
             "shadow = { enabled = true, range = 18, sharp = false, color = 0x55141414 },"
         ));
         assert!(lua.contains("blur = true,"));
+        assert!(lua.contains("cursor_stretch = true,"));
+        assert!(hyprland_lua(&PIXEL.apps, Edge::Top).contains("cursor_stretch = false,"));
         assert!(!lua.contains("animations"));
         let plain = hyprland_lua(&PLAIN.apps, Edge::Top);
         assert!(plain.contains(

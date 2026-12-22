@@ -34,6 +34,7 @@ mod style;
 mod theme;
 mod themectl;
 mod tooltip;
+mod trail;
 mod trayctl;
 mod vpnctl;
 mod wallctl;

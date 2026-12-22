@@ -1,5 +1,6 @@
 pub mod hyprland;
 pub mod niri;
+pub mod pointer;
 pub mod sway;
 
 #[cfg(test)]

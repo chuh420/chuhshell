@@ -166,6 +166,19 @@ impl App {
         })
     }
 
+    pub fn trail_look(&self) -> crate::trail::Look {
+        let state = &self.cursors.state;
+        crate::trail::Look {
+            theme: cursors::folder().join(state.effective()),
+            size: state.size,
+            colors: [
+                rgb(crate::theme::blue()),
+                rgb(crate::theme::yellow()),
+                rgb(crate::cyber::hot()),
+            ],
+        }
+    }
+
     fn current_cursor_theme(&self) -> CursorTheme {
         self.cursor_theme_named(&self.cursors.state.theme.clone())
     }

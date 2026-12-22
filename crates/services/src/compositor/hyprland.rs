@@ -109,7 +109,7 @@ pub fn request(command: &str) -> io::Result<String> {
     Ok(reply)
 }
 
-fn json<T: for<'de> Deserialize<'de>>(command: &str) -> io::Result<T> {
+pub(super) fn json<T: for<'de> Deserialize<'de>>(command: &str) -> io::Result<T> {
     let reply = request(command)?;
     serde_json::from_str(&reply).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
 }

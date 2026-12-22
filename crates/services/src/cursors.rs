@@ -4,6 +4,7 @@ use std::{
     os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    sync::atomic::{AtomicBool, Ordering},
 };
 
 use sha2::{Digest, Sha256};
@@ -502,6 +503,12 @@ fn activate(next: State) -> Result<State, String> {
     Ok(next)
 }
 
+static STRETCH: AtomicBool = AtomicBool::new(true);
+
+pub fn set_stretch(stretch: bool) {
+    STRETCH.store(stretch, Ordering::Relaxed);
+}
+
 pub fn animation_script(enabled: bool) -> String {
     format!(
         "if hl.plugin.dynamic_cursors then hl.config({{ plugin = {{ dynamic_cursors = {{ enabled = {enabled} }} }} }}) end"
@@ -514,7 +521,7 @@ pub fn set_animation(state: &State, enabled: bool) -> Result<State, String> {
     }
     run(Command::new("hyprctl")
         .arg("eval")
-        .arg(animation_script(enabled)))?;
+        .arg(animation_script(enabled && STRETCH.load(Ordering::Relaxed))))?;
     let next = State {
         animation: enabled,
         ..state.clone()

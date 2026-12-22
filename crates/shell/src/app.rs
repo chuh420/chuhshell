@@ -66,6 +66,7 @@ pub enum ServiceEvent {
     WallApplied(Result<services::wallpapers::State, String>),
     CursorList(Vec<crate::cursorctl::CursorItem>),
     CursorApplied(Result<services::cursors::State, String>),
+    CursorSteps(compositor::pointer::Steps),
     ThemeGenerated(Result<(), String>),
     Preview(String, String, String),
     PreviewPixmap(String, Option<std::sync::Arc<ui::tiny_skia::Pixmap>>),
@@ -92,6 +93,9 @@ pub struct App {
     tooltips: Tooltips,
     osd: Osd,
     shatter: crate::shatter::Shatter,
+    trail: crate::trail::Trail,
+    follower: Option<compositor::pointer::Follower>,
+    trailing: bool,
     pub(crate) overlay: Overlay,
     pub(crate) notes: crate::notify::Notifications,
     pub(crate) tray: crate::trayctl::Tray,
@@ -172,6 +176,9 @@ impl App {
             tooltips: Tooltips::default(),
             osd,
             shatter: crate::shatter::Shatter::default(),
+            trail: crate::trail::Trail::default(),
+            follower: None,
+            trailing: false,
             overlay: Overlay::new(),
             notes: crate::notify::Notifications::default(),
             tray: crate::trayctl::Tray::default(),
@@ -413,6 +420,7 @@ impl App {
             ServiceEvent::WallApplied(result) => self.wallpaper_applied(result),
             ServiceEvent::CursorList(items) => self.cursors_listed(items),
             ServiceEvent::CursorApplied(result) => self.cursor_applied(result),
+            ServiceEvent::CursorSteps(steps) => self.cursor_steps(&steps),
             ServiceEvent::ThemeGenerated(result) => self.theme_generated(result),
             ServiceEvent::Preview(path, revision, picture) => {
                 self.preview_ready(path, revision, picture)
@@ -483,6 +491,40 @@ impl App {
             }
         }
         self.sync();
+    }
+
+    fn sync_trail(&mut self) {
+        let wanted =
+            crate::cyber::active() && self.cursors.state.animation && compositor::is_hyprland();
+        if wanted == self.trailing {
+            return;
+        }
+        self.trailing = wanted;
+        if wanted && self.follower.is_none() {
+            let sender = self.events.clone();
+            match compositor::pointer::Follower::spawn(move |steps| {
+                let _ = sender.send(ServiceEvent::CursorSteps(steps));
+            }) {
+                Ok(follower) => self.follower = Some(follower),
+                Err(err) => log::error!("cursor trail: {err}"),
+            }
+        }
+        if let Some(follower) = &self.follower {
+            follower.set_active(wanted);
+        }
+        if !wanted {
+            self.trail.stop(&mut self.platform);
+        }
+    }
+
+    fn cursor_steps(&mut self, steps: &compositor::pointer::Steps) {
+        let Some(output) = self.output_by_name(&steps.output).filter(|_| self.trailing) else {
+            return;
+        };
+        let look = self.trail_look();
+        let now = self.now();
+        self.trail
+            .add(&mut self.platform, output, &steps.points, look, now);
     }
 
     fn shatter_window(&mut self, place: &compositor::Placement) {
@@ -1661,6 +1703,10 @@ impl App {
                 if self.wallpaper_configure(surface, width, height) {
                     return;
                 }
+                if self.trail.owns(surface) {
+                    self.trail.configure(&mut self.platform, width, height, now);
+                    return;
+                }
                 if self.shatter.owns(surface) {
                     self.shatter
                         .configure(&mut self.platform, surface, width, height, now);
@@ -1701,6 +1747,7 @@ impl App {
             }
             Event::Closed(surface) => {
                 self.shatter.closed(surface);
+                self.trail.closed(surface);
                 self.wallpaper_closed(surface);
                 self.tooltips.closed(surface);
                 self.popups_closed(surface);
@@ -1717,6 +1764,10 @@ impl App {
             Event::Frame(surface) => {
                 let now = self.now();
                 if self.wallpaper_frame(surface) {
+                    return;
+                }
+                if self.trail.owns(surface) {
+                    self.trail.draw(&mut self.platform, now);
                     return;
                 }
                 if self.shatter.owns(surface) {
@@ -1770,7 +1821,9 @@ impl App {
                 self.handle(event);
             }
         }
+        self.sync_trail();
         let now = self.now();
+        self.trail.poll(&mut self.platform, now);
         self.tooltips
             .poll(&mut self.platform, &mut self.engine, now);
         if self
@@ -1816,6 +1869,7 @@ impl App {
             self.osd.next_deadline(),
             self.overlay.next_deadline(),
             self.repeat.as_ref().map(|(_, at)| *at),
+            self.trail.next_deadline(),
         ]
         .into_iter()
         .flatten()
