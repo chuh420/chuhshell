@@ -47,7 +47,7 @@ palettes: gruvbox, ember, lavender, glacier, catppuccin-mocha, nord, tokyo-night
 
 ### plain
 
-monochrome and square. JetBrains Mono for all text, hairlines in place of cards, outlined buttons that invert when selected, thin sliders. red marks what is dangerous or low. a panel opens as a line drawn from its bar chip that unrolls downward, and nothing bounces.
+monochrome and square. JetBrains Mono for all text, hairlines in place of cards, outlined buttons that invert when selected, thin sliders. red marks what is dangerous or low. a panel opens as a line drawn from its bar chip that unrolls downward, and nothing bounces. on Hyprland, windows unroll from a line and fold back into one.
 
 ![plain in the graphite and paper palettes](docs/screenshots/plain.webp)
 
@@ -55,7 +55,7 @@ palettes: graphite, paper (light), sepia, slate, moss.
 
 ### pixel
 
-a glitching terminal in Departure Mono, with no antialiasing. the bar is a row of readouts, the control center has segmented meters, and panel frames have slices knocked out of place with shards falling off. panels, notifications and the OSD arrive and leave through band shifts, RGB split and scanlines. on Hyprland, the windows of a workspace you leave break apart over the next one.
+a glitching terminal in Departure Mono, with no antialiasing. the bar is a row of readouts, the control center has segmented meters, and panel frames have slices knocked out of place with shards falling off. panels, notifications and the OSD arrive and leave through band shifts, RGB split and scanlines. on Hyprland, the windows of a workspace you leave break apart over the next one, a closed window breaks apart in place, and a new one shows through the pieces of what was there.
 
 ![pixel in the redline palette, settled and opening](docs/screenshots/pixel.webp)
 
