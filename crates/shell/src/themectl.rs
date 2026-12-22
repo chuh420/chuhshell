@@ -12,6 +12,7 @@ pub struct ThemeCtl {
     pub mode: Mode,
     pub scheme: &'static str,
     pub palette: String,
+    pub palettes: Vec<(String, String)>,
     pub auto_preview: Option<Palette>,
     pub available: bool,
     running: bool,
@@ -24,6 +25,7 @@ impl ThemeCtl {
             mode: settings.mode,
             scheme: settings.scheme,
             palette,
+            palettes: settings.palettes,
             auto_preview: auto_palette(&config::current()),
             available: theme::available(),
             running: false,
@@ -32,12 +34,21 @@ impl ThemeCtl {
     }
 
     fn settings(&self) -> Settings {
-        Settings {
+        let mut settings = Settings {
             mode: self.mode,
             scheme: self.scheme,
             palette: Some(self.palette.clone()),
             style: Some(crate::style::current().name.to_string()),
-        }
+            palettes: self.palettes.clone(),
+        };
+        settings.remember(crate::style::current().name, &self.palette);
+        settings
+    }
+
+    fn remember(&mut self) {
+        let mut settings = self.settings();
+        settings.remember(crate::style::current().name, &self.palette);
+        self.palettes = settings.palettes;
     }
 }
 
@@ -68,12 +79,25 @@ pub fn load_palette(mode: Mode, name: &str) -> bool {
     set_palette(palette_for(mode, name, &config::current()))
 }
 
-fn initial_palette(saved: Option<&str>, config: &Config) -> String {
-    saved
-        .filter(|name| builtin(name).is_some())
-        .or_else(|| builtin(&config.theme.name).map(|_| config.theme.name.as_str()))
+fn initial_palette(settings: &Settings, style: &crate::style::Style, config: &Config) -> String {
+    let fits = |name: &&str| builtin(name).is_some() && crate::theme::owner(name) == style.name;
+    settings
+        .palette
+        .as_deref()
+        .filter(fits)
+        .or_else(|| settings.palette_of(style.name).filter(fits))
+        .or_else(|| Some(config.theme.name.as_str()).filter(fits))
+        .or_else(|| Some(style.palette).filter(fits))
         .unwrap_or(GRUVBOX_NAME)
         .to_string()
+}
+
+pub fn palette_names(style: &str) -> String {
+    crate::theme::palettes_for(style)
+        .iter()
+        .map(|(name, _)| *name)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn write_static_files(name: &str, palette: &Palette, force: bool) {
@@ -114,8 +138,16 @@ pub fn load_initial() -> (Settings, String) {
     if !available {
         services::programs::warn_missing("matugen", "wallpaper colors");
     }
-    let settings = settings_from_config(theme::read_settings(), &config, available);
-    let palette = initial_palette(settings.palette.as_deref(), &config);
+    let mut settings = settings_from_config(theme::read_settings(), &config, available);
+    if let Some(saved) = settings.palette.clone()
+        && builtin(&saved).is_some()
+    {
+        let owner = crate::theme::owner(&saved);
+        if settings.palette_of(owner).is_none() {
+            settings.remember(owner, &saved);
+        }
+    }
+    let palette = initial_palette(&settings, &crate::style::current(), &config);
     write_static_files(&palette, &static_palette(&palette, &config), false);
     if let Err(err) = theme::link(settings.mode, &palette) {
         log::warn!("theme link: {err}");
@@ -296,7 +328,10 @@ impl App {
         {
             self.set_theme_scheme(scheme);
         }
-        if before.name != after.name && builtin(&after.name).is_some() {
+        if before.name != after.name
+            && builtin(&after.name).is_some()
+            && crate::theme::owner(&after.name) == crate::style::current().name
+        {
             if let Err(err) = self.set_theme_palette(&after.name) {
                 log::warn!("theme: {err}");
             }
@@ -306,19 +341,17 @@ impl App {
     }
 
     pub fn set_theme_palette(&mut self, name: &str) -> Result<(), String> {
-        if builtin(name).is_none() {
-            let names: Vec<&str> = crate::theme::BUILTIN
-                .iter()
-                .map(|(name, _)| *name)
-                .collect();
+        let style = crate::style::current().name;
+        if builtin(name).is_none() || crate::theme::owner(name) != style {
             return Err(format!(
-                "unknown palette: {name} (one of {})",
-                names.join(", ")
+                "unknown palette for the {style} style: {name} (one of {})",
+                palette_names(style)
             ));
         }
         let changed = self.theme.palette != name || self.theme.mode != Mode::Static;
         self.theme.palette = name.to_string();
         self.theme.mode = Mode::Static;
+        self.theme.remember();
         self.save_theme_settings();
         if changed {
             self.refresh_static_palette(true);
@@ -350,11 +383,38 @@ impl App {
                 crate::style::names().join(", ")
             ));
         };
-        if !crate::style::set_current(style) {
+        if crate::style::current() == style {
             return Ok(());
         }
+        self.theme.remember();
+        crate::style::set_current(style);
+        let next = self
+            .theme
+            .palettes
+            .iter()
+            .find(|(owner, _)| owner == style.name)
+            .map(|(_, palette)| palette.clone())
+            .filter(|name| builtin(name).is_some() && crate::theme::owner(name) == style.name)
+            .unwrap_or_else(|| style.palette.to_string());
+        let palette_changed = self.theme.palette != next;
+        self.theme.palette = next;
         self.save_theme_settings();
         write_style_files(style, self.theme.mode, true);
+        if palette_changed {
+            let name = self.theme.palette.clone();
+            if let Err(err) = theme::link(self.theme.mode, &name) {
+                log::error!("theme link: {err}");
+            }
+            if self.theme.mode == Mode::Static {
+                let palette = static_palette(&name, &config::current());
+                std::thread::spawn(move || {
+                    write_static_files(&name, &palette, false);
+                    reload(Mode::Static);
+                });
+            }
+            load_palette(self.theme.mode, &self.theme.palette);
+            self.cursor_palette_changed();
+        }
         self.restyle();
         Ok(())
     }
@@ -390,6 +450,7 @@ mod tests {
             scheme: "vibrant",
             palette: None,
             style: None,
+            palettes: Vec::new(),
         };
         let mut config = Config::default();
         assert_eq!(settings_from_config(saved.clone(), &config, true), saved);
@@ -431,13 +492,41 @@ mod tests {
 
     #[test]
     fn saved_palette_wins_over_config() {
+        let ink = crate::style::INK;
+        let saved = |palette: Option<&str>| Settings {
+            palette: palette.map(str::to_string),
+            ..Settings::default()
+        };
         let mut config = Config::default();
-        assert_eq!(initial_palette(None, &config), "gruvbox");
-        assert_eq!(initial_palette(Some("lavender"), &config), "lavender");
-        assert_eq!(initial_palette(Some("bogus"), &config), "gruvbox");
+        assert_eq!(initial_palette(&saved(None), &ink, &config), "gruvbox");
+        assert_eq!(
+            initial_palette(&saved(Some("lavender")), &ink, &config),
+            "lavender"
+        );
+        assert_eq!(
+            initial_palette(&saved(Some("bogus")), &ink, &config),
+            "gruvbox"
+        );
         config.theme.name = "nord".into();
-        assert_eq!(initial_palette(None, &config), "nord");
+        assert_eq!(initial_palette(&saved(None), &ink, &config), "nord");
         config.theme.name = "bogus".into();
-        assert_eq!(initial_palette(None, &config), "gruvbox");
+        assert_eq!(initial_palette(&saved(None), &ink, &config), "gruvbox");
+    }
+
+    #[test]
+    fn each_style_keeps_its_own_palette() {
+        let config = Config::default();
+        let pixel = crate::style::PIXEL;
+        let plain = crate::style::PLAIN;
+        let mut settings = Settings {
+            palette: Some("catppuccin-mocha".into()),
+            ..Settings::default()
+        };
+        assert_eq!(initial_palette(&settings, &pixel, &config), "redline");
+        assert_eq!(initial_palette(&settings, &plain, &config), "graphite");
+        settings.remember("pixel", "acid");
+        assert_eq!(initial_palette(&settings, &pixel, &config), "acid");
+        settings.remember("pixel", "nord");
+        assert_eq!(initial_palette(&settings, &pixel, &config), "redline");
     }
 }

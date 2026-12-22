@@ -264,6 +264,146 @@ pub const GLACIER: Palette = Palette {
     blue: Color::rgb(0x7fdbd6),
 };
 
+pub const GRAPHITE: Palette = Palette {
+    bg: Color::rgb(0x1c1c1c),
+    dim: Color::rgb(0x151515),
+    surface: Color::rgb(0x232323),
+    elevated: Color::rgb(0x2b2b2b),
+    line: Color::rgb(0x3a3a3a),
+    text: Color::rgb(0xe4e4e4),
+    muted: Color::rgb(0x8a8a8a),
+    green: Color::rgb(0xa8b5a0),
+    yellow: Color::rgb(0xc9b98f),
+    red: Color::rgb(0xd8776f),
+    blue: Color::rgb(0x9aa8b8),
+};
+
+pub const PAPER: Palette = Palette {
+    bg: Color::rgb(0xf2efe8),
+    dim: Color::rgb(0xe6e1d6),
+    surface: Color::rgb(0xe9e5dc),
+    elevated: Color::rgb(0xdfdad0),
+    line: Color::rgb(0xcbc4b6),
+    text: Color::rgb(0x2a2723),
+    muted: Color::rgb(0x7d776c),
+    green: Color::rgb(0x5f7a52),
+    yellow: Color::rgb(0x9a7428),
+    red: Color::rgb(0xb5473a),
+    blue: Color::rgb(0x4d6a86),
+};
+
+pub const SEPIA: Palette = Palette {
+    bg: Color::rgb(0x1e1b18),
+    dim: Color::rgb(0x171512),
+    surface: Color::rgb(0x26221e),
+    elevated: Color::rgb(0x2e2925),
+    line: Color::rgb(0x3e3832),
+    text: Color::rgb(0xe6dccd),
+    muted: Color::rgb(0x8f8577),
+    green: Color::rgb(0xa3ad8a),
+    yellow: Color::rgb(0xd1b27a),
+    red: Color::rgb(0xd98a73),
+    blue: Color::rgb(0x93a5ae),
+};
+
+pub const SLATE: Palette = Palette {
+    bg: Color::rgb(0x1b1f24),
+    dim: Color::rgb(0x15181c),
+    surface: Color::rgb(0x22272d),
+    elevated: Color::rgb(0x2a3037),
+    line: Color::rgb(0x39414b),
+    text: Color::rgb(0xdce3ea),
+    muted: Color::rgb(0x7f8a96),
+    green: Color::rgb(0x9fb8a6),
+    yellow: Color::rgb(0xcdbb8f),
+    red: Color::rgb(0xd88a8a),
+    blue: Color::rgb(0x8fa8c8),
+};
+
+pub const MOSS: Palette = Palette {
+    bg: Color::rgb(0x1b1e1a),
+    dim: Color::rgb(0x151714),
+    surface: Color::rgb(0x222620),
+    elevated: Color::rgb(0x2a2f28),
+    line: Color::rgb(0x394036),
+    text: Color::rgb(0xdfe3d6),
+    muted: Color::rgb(0x868d7e),
+    green: Color::rgb(0xa9c08f),
+    yellow: Color::rgb(0xd4c08a),
+    red: Color::rgb(0xd4857a),
+    blue: Color::rgb(0x8fb0b0),
+};
+
+pub const REDLINE: Palette = Palette {
+    bg: Color::rgb(0x0b0a0d),
+    dim: Color::rgb(0x060508),
+    surface: Color::rgb(0x141218),
+    elevated: Color::rgb(0x1c1922),
+    line: Color::rgb(0x3a2a33),
+    text: Color::rgb(0xf2e9ec),
+    muted: Color::rgb(0x8d7f88),
+    green: Color::rgb(0xff2a4d),
+    yellow: Color::rgb(0xffd23f),
+    red: Color::rgb(0xff6a3d),
+    blue: Color::rgb(0x00e5ff),
+};
+
+pub const ACID: Palette = Palette {
+    bg: Color::rgb(0x080b08),
+    dim: Color::rgb(0x040604),
+    surface: Color::rgb(0x101510),
+    elevated: Color::rgb(0x172017),
+    line: Color::rgb(0x26382a),
+    text: Color::rgb(0xe6ffe8),
+    muted: Color::rgb(0x6f8a74),
+    green: Color::rgb(0x39ff7a),
+    yellow: Color::rgb(0xe8ff3a),
+    red: Color::rgb(0xff3355),
+    blue: Color::rgb(0x2ee6d6),
+};
+
+pub const NETRUNNER: Palette = Palette {
+    bg: Color::rgb(0x070a10),
+    dim: Color::rgb(0x04060a),
+    surface: Color::rgb(0x0e1420),
+    elevated: Color::rgb(0x151d2c),
+    line: Color::rgb(0x23324a),
+    text: Color::rgb(0xe4f4ff),
+    muted: Color::rgb(0x6a7f99),
+    green: Color::rgb(0x00e1ff),
+    yellow: Color::rgb(0xffe14d),
+    red: Color::rgb(0xff3d6e),
+    blue: Color::rgb(0x8a7dff),
+};
+
+pub const SYNTH: Palette = Palette {
+    bg: Color::rgb(0x0c0812),
+    dim: Color::rgb(0x07040b),
+    surface: Color::rgb(0x160f20),
+    elevated: Color::rgb(0x1e152b),
+    line: Color::rgb(0x3a2850),
+    text: Color::rgb(0xf6e8ff),
+    muted: Color::rgb(0x8c7aa3),
+    green: Color::rgb(0xff2bd6),
+    yellow: Color::rgb(0xffb800),
+    red: Color::rgb(0xff3355),
+    blue: Color::rgb(0x29d9ff),
+};
+
+pub const AMBER: Palette = Palette {
+    bg: Color::rgb(0x0d0a05),
+    dim: Color::rgb(0x080602),
+    surface: Color::rgb(0x17120a),
+    elevated: Color::rgb(0x201a0e),
+    line: Color::rgb(0x3d2f17),
+    text: Color::rgb(0xffd9a0),
+    muted: Color::rgb(0x9a7a4a),
+    green: Color::rgb(0xffb000),
+    yellow: Color::rgb(0xffd84a),
+    red: Color::rgb(0xff4a2a),
+    blue: Color::rgb(0x6fd6ff),
+};
+
 pub const BUILTIN: &[(&str, Palette)] = &[
     ("gruvbox", GRUVBOX),
     ("ember", EMBER),
@@ -274,7 +414,38 @@ pub const BUILTIN: &[(&str, Palette)] = &[
     ("tokyo-night", TOKYO_NIGHT),
     ("rose-pine", ROSE_PINE),
     ("everforest", EVERFOREST),
+    ("graphite", GRAPHITE),
+    ("paper", PAPER),
+    ("sepia", SEPIA),
+    ("slate", SLATE),
+    ("moss", MOSS),
+    ("redline", REDLINE),
+    ("acid", ACID),
+    ("netrunner", NETRUNNER),
+    ("synth", SYNTH),
+    ("amber", AMBER),
 ];
+
+pub const PLAIN_PALETTES: &[&str] = &["graphite", "paper", "sepia", "slate", "moss"];
+pub const PIXEL_PALETTES: &[&str] = &["redline", "acid", "netrunner", "synth", "amber"];
+
+pub fn owner(name: &str) -> &'static str {
+    if PLAIN_PALETTES.contains(&name) {
+        "plain"
+    } else if PIXEL_PALETTES.contains(&name) {
+        "pixel"
+    } else {
+        "ink"
+    }
+}
+
+pub fn palettes_for(style: &str) -> Vec<(&'static str, Palette)> {
+    BUILTIN
+        .iter()
+        .copied()
+        .filter(|(name, _)| owner(name) == style)
+        .collect()
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Accents {
@@ -363,6 +534,96 @@ const ACCENTS: &[(&str, Accents)] = &[
             purple: 0xd699b6,
             aqua: 0x83c092,
             orange: 0xe69875,
+            tertiary: None,
+        },
+    ),
+    (
+        "graphite",
+        Accents {
+            purple: 0xb6a3bf,
+            aqua: 0x98b5b0,
+            orange: 0xd19a78,
+            tertiary: None,
+        },
+    ),
+    (
+        "paper",
+        Accents {
+            purple: 0x7d5a87,
+            aqua: 0x3f7a74,
+            orange: 0xb0632c,
+            tertiary: None,
+        },
+    ),
+    (
+        "sepia",
+        Accents {
+            purple: 0xb89cae,
+            aqua: 0x95b0a4,
+            orange: 0xd89a6c,
+            tertiary: None,
+        },
+    ),
+    (
+        "slate",
+        Accents {
+            purple: 0xb0a0c8,
+            aqua: 0x8fb8b8,
+            orange: 0xd4a07a,
+            tertiary: None,
+        },
+    ),
+    (
+        "moss",
+        Accents {
+            purple: 0xb8a0b8,
+            aqua: 0x8fbfa8,
+            orange: 0xd4a07a,
+            tertiary: None,
+        },
+    ),
+    (
+        "redline",
+        Accents {
+            purple: 0xc84dff,
+            aqua: 0x00ffc8,
+            orange: 0xff8a1f,
+            tertiary: None,
+        },
+    ),
+    (
+        "acid",
+        Accents {
+            purple: 0xc45cff,
+            aqua: 0x00ffd5,
+            orange: 0xff9a1f,
+            tertiary: None,
+        },
+    ),
+    (
+        "netrunner",
+        Accents {
+            purple: 0xb06bff,
+            aqua: 0x3dffd0,
+            orange: 0xff9a3d,
+            tertiary: None,
+        },
+    ),
+    (
+        "synth",
+        Accents {
+            purple: 0x9b5cff,
+            aqua: 0x00ffc3,
+            orange: 0xff7a1f,
+            tertiary: None,
+        },
+    ),
+    (
+        "amber",
+        Accents {
+            purple: 0xff7ac0,
+            aqua: 0x7affd8,
+            orange: 0xff7a1f,
             tertiary: None,
         },
     ),
@@ -546,6 +807,13 @@ impl Palette {
     }
 }
 
+fn accent(color: Color) -> Color {
+    match crate::style::current().accents {
+        crate::style::Accents::Palette => color,
+        crate::style::Accents::Mono => palette().text,
+    }
+}
+
 pub fn bg() -> Color {
     palette().bg
 }
@@ -642,7 +910,16 @@ mod tests {
         assert_eq!(builtin("gruvbox"), Some(GRUVBOX));
         assert_eq!(builtin("nord").map(|p| hex(p.bg)), Some("#2e3440".into()));
         assert_eq!(builtin("solarized"), None);
-        assert_eq!(BUILTIN.len(), 9);
+        assert_eq!(BUILTIN.len(), 19);
+        assert_eq!(palettes_for("ink").len(), 9);
+        assert_eq!(palettes_for("plain").len(), 5);
+        assert_eq!(palettes_for("pixel").len(), 5);
+        for name in PLAIN_PALETTES.iter().chain(PIXEL_PALETTES) {
+            assert!(builtin(name).is_some(), "{name}");
+        }
+        for style in crate::style::BUILTIN {
+            assert_eq!(owner(style.palette), style.name, "{}", style.name);
+        }
         for (name, _) in BUILTIN {
             assert!(ACCENTS.iter().any(|(accent, _)| accent == name), "{name}");
         }

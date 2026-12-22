@@ -188,7 +188,7 @@ pub const PLAIN: Style = Style {
         icon_fallback: "JetBrainsMonoNL Nerd Font",
     },
     decor: false,
-    palette: "tokyo-night",
+    palette: "graphite",
     bar: BarStyle {
         height: 28.0,
         top: 0.0,
@@ -256,7 +256,7 @@ pub const PIXEL: Style = Style {
         icon_fallback: "JetBrainsMono Nerd Font Mono",
     },
     decor: false,
-    palette: "gruvbox",
+    palette: "redline",
     bar: BarStyle {
         height: 28.0,
         top: 0.0,

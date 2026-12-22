@@ -170,6 +170,12 @@ fn dump() {
     }
     crate::style::select(&preview_config);
     crate::theme::apply_config(&preview_config);
+    if let Some(palette) = std::env::var("CHUHSHELL_PREVIEW_PALETTE")
+        .ok()
+        .and_then(|name| crate::theme::builtin(&name))
+    {
+        crate::theme::set_palette(palette);
+    }
     let mut engine = crate::theme::text_engine();
     let scale = crate::theme::scale();
     let bar_style = crate::style::current().bar;

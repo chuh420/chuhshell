@@ -16,7 +16,7 @@ use super::{
 };
 use crate::{
     cursorctl::CursorData,
-    theme::{self, BUILTIN, FAST, NORMAL, Palette, SLOW, display_name},
+    theme::{self, FAST, NORMAL, Palette, SLOW, display_name},
 };
 
 const PALETTE_COLUMNS: usize = 5;
@@ -277,7 +277,7 @@ fn subtitle(cursors: usize) -> String {
     let noun = if cursors == 1 { "theme" } else { "themes" };
     format!(
         "{} palettes · {cursors} cursor {noun} · Pictures/Wallpapers/cursors",
-        BUILTIN.len()
+        theme::palettes_for(crate::style::current().name).len()
     )
 }
 
@@ -368,7 +368,7 @@ impl ThemesPanel {
                 now,
             ));
         }
-        for (name, palette) in BUILTIN {
+        for (name, palette) in &theme::palettes_for(crate::style::current().name) {
             let shown = if *name == data.theme_palette && !data.theme_auto {
                 crate::theme::palette()
             } else {
@@ -1017,7 +1017,7 @@ mod tests {
             subtitle(1),
             format!(
                 "{} palettes · 1 cursor theme · Pictures/Wallpapers/cursors",
-                BUILTIN.len()
+                theme::palettes_for(crate::style::current().name).len()
             )
         );
         assert!(subtitle(3).contains("3 cursor themes"));

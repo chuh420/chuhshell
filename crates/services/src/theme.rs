@@ -58,6 +58,7 @@ pub struct Settings {
     pub scheme: &'static str,
     pub palette: Option<String>,
     pub style: Option<String>,
+    pub palettes: Vec<(String, String)>,
 }
 
 impl Default for Settings {
@@ -67,6 +68,23 @@ impl Default for Settings {
             scheme: DEFAULT_SCHEME,
             palette: None,
             style: None,
+            palettes: Vec::new(),
+        }
+    }
+}
+
+impl Settings {
+    pub fn palette_of(&self, style: &str) -> Option<&str> {
+        self.palettes
+            .iter()
+            .find(|(owner, _)| owner == style)
+            .map(|(_, palette)| palette.as_str())
+    }
+
+    pub fn remember(&mut self, style: &str, palette: &str) {
+        match self.palettes.iter_mut().find(|(owner, _)| owner == style) {
+            Some(entry) => entry.1 = palette.to_string(),
+            None => self.palettes.push((style.to_string(), palette.to_string())),
         }
     }
 }
@@ -146,6 +164,20 @@ fn parse_settings(text: &str) -> Settings {
         style: field("style")
             .filter(|name| !name.is_empty())
             .map(str::to_string),
+        palettes: value
+            .get("palettes")
+            .and_then(serde_json::Value::as_object)
+            .map(|map| {
+                map.iter()
+                    .filter_map(|(style, palette)| {
+                        palette
+                            .as_str()
+                            .filter(|name| !name.is_empty())
+                            .map(|name| (style.clone(), name.to_string()))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
     }
 }
 
@@ -172,6 +204,14 @@ pub fn write_settings(settings: &Settings) -> io::Result<()> {
     }
     if let Some(style) = &settings.style {
         value["style"] = serde_json::Value::String(style.clone());
+    }
+    if !settings.palettes.is_empty() {
+        let map: serde_json::Map<String, serde_json::Value> = settings
+            .palettes
+            .iter()
+            .map(|(style, palette)| (style.clone(), serde_json::Value::String(palette.clone())))
+            .collect();
+        value["palettes"] = serde_json::Value::Object(map);
     }
     let text = value.to_string() + "\n";
     write_atomic(&path, &text)
@@ -611,6 +651,18 @@ mod tests {
             Settings::default()
         );
         assert_eq!(parse_settings("nope"), Settings::default());
+        let remembered =
+            parse_settings(r#"{"palettes": {"ink": "nord", "pixel": "redline", "plain": ""}}"#);
+        assert_eq!(remembered.palette_of("ink"), Some("nord"));
+        assert_eq!(remembered.palette_of("pixel"), Some("redline"));
+        assert_eq!(remembered.palette_of("plain"), None);
+        let mut settings = Settings::default();
+        settings.remember("plain", "paper");
+        settings.remember("plain", "slate");
+        assert_eq!(
+            settings.palettes,
+            vec![("plain".to_string(), "slate".to_string())]
+        );
     }
 
     #[test]
