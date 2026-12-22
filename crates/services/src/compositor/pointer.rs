@@ -15,7 +15,8 @@ type Point = (f64, f64);
 const WINDOW: f64 = 50.0;
 const PAUSE: f64 = 80.0;
 const WARP: f64 = 500.0;
-const SPEED: f64 = 1500.0;
+const START_SPEED: f64 = 350.0;
+const STOP_SPEED: f64 = 220.0;
 const SPACING: f64 = 20.0;
 const SPACING_MS: f64 = 13.0;
 const BURST: Duration = Duration::from_millis(400);
@@ -49,6 +50,7 @@ struct Focus {
 struct Tracker {
     samples: VecDeque<(f64, Point)>,
     travelled: f64,
+    trailing: bool,
 }
 
 fn distance(a: Point, b: Point) -> f64 {
@@ -65,6 +67,7 @@ impl Tracker {
         if now - before > PAUSE || step > WARP {
             self.samples.clear();
             self.travelled = 0.0;
+            self.trailing = false;
         }
         while self
             .samples
@@ -81,7 +84,13 @@ impl Tracker {
             return Vec::new();
         }
         let speed = distance(start, at) / (now - first) * 1000.0;
-        if speed < SPEED {
+        let limit = if self.trailing {
+            STOP_SPEED
+        } else {
+            START_SPEED
+        };
+        self.trailing = speed >= limit;
+        if !self.trailing {
             self.travelled = 0.0;
             return Vec::new();
         }
@@ -252,8 +261,29 @@ mod tests {
     }
 
     #[test]
-    fn slow_movement_leaves_no_steps() {
-        assert!(run(&mut Tracker::default(), 15.0, 30).is_empty());
+    fn very_slow_movement_leaves_no_steps() {
+        assert!(run(&mut Tracker::default(), 4.0, 60).is_empty());
+    }
+
+    #[test]
+    fn calm_movement_leaves_steps() {
+        let points = run(&mut Tracker::default(), 7.0, 60);
+        assert!((18..=21).contains(&points.len()), "{}", points.len());
+    }
+
+    #[test]
+    fn a_started_trail_survives_slowing_down() {
+        let mut tracker = Tracker::default();
+        run(&mut tracker, 7.0, 20);
+        let slower = |index: usize| {
+            let at = (133.0 + index as f64 * 4.0, 100.0);
+            (304.0 + index as f64 * 16.0, at)
+        };
+        let count = (1..40)
+            .map(slower)
+            .map(|(now, at)| tracker.feed(now, at).len())
+            .sum::<usize>();
+        assert!(count >= 6, "{count}");
     }
 
     #[test]
