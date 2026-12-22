@@ -26,6 +26,8 @@ jobs:
           install -m755 target/release/chuhshell "$dir/chuhshell"
           cp dist/chuhshell.service README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE "$dir/"
           cp crates/shell/assets/decor-font-license.txt "$dir/OFL-1.1"
+          cp crates/shell/assets/pixel-font-license.txt "$dir/OFL-1.1-departure-mono"
+          cp crates/shell/assets/terminal-font-license.txt "$dir/BSD-2-Clause-spleen"
           tar -czf "$dir.tar.gz" "$dir"
           sha256sum "$dir.tar.gz" > "$dir.tar.gz.sha256"
           awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} /^\[[^]]+\]: / {on=0} on' CHANGELOG.md > notes.md

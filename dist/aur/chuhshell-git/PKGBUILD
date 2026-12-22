@@ -5,7 +5,7 @@ pkgrel=1
 pkgdesc='A Wayland desktop shell for Hyprland, niri and sway'
 arch=('x86_64' 'aarch64')
 url='https://github.com/chuh420/chuhshell'
-license=('MIT OR Apache-2.0' 'OFL-1.1')
+license=('MIT OR Apache-2.0' 'OFL-1.1' 'BSD-2-Clause')
 depends=('gcc-libs' 'glibc' 'libpipewire' 'libxkbcommon' 'ttf-font' 'wireplumber')
 makedepends=('cargo' 'clang' 'git')
 optdepends=(
@@ -28,6 +28,7 @@ optdepends=(
   'pavucontrol: the default mixer'
   'ttf-jetbrains-mono-nerd: default icon font'
   'adwaita-fonts: default interface font'
+  'ttf-jetbrains-mono: interface font of the plain style'
 )
 provides=("$_name")
 conflicts=("$_name")
@@ -67,7 +68,8 @@ package() {
   install -Dm644 LICENSE-MIT "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
   install -Dm644 LICENSE-APACHE "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"
   install -Dm644 crates/shell/assets/decor-font-license.txt "$pkgdir/usr/share/licenses/$pkgname/OFL-1.1"
-  install -Dm644 crates/shell/assets/pixel-font-license.txt "$pkgdir/usr/share/licenses/$pkgname/unscii"
+  install -Dm644 crates/shell/assets/pixel-font-license.txt "$pkgdir/usr/share/licenses/$pkgname/OFL-1.1-departure-mono"
+  install -Dm644 crates/shell/assets/terminal-font-license.txt "$pkgdir/usr/share/licenses/$pkgname/BSD-2-Clause-spleen"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
   install -Dm644 CHANGELOG.md "$pkgdir/usr/share/doc/$pkgname/CHANGELOG.md"
 }
