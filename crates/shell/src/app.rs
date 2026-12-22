@@ -91,6 +91,7 @@ pub struct App {
     bars: HashMap<OutputId, BarSurface>,
     tooltips: Tooltips,
     osd: Osd,
+    shatter: crate::shatter::Shatter,
     pub(crate) overlay: Overlay,
     pub(crate) notes: crate::notify::Notifications,
     pub(crate) tray: crate::trayctl::Tray,
@@ -177,6 +178,7 @@ impl App {
             bars: HashMap::new(),
             tooltips: Tooltips::default(),
             osd,
+            shatter: crate::shatter::Shatter::default(),
             overlay: Overlay::new(),
             notes: crate::notify::Notifications::default(),
             tray: crate::trayctl::Tray::default(),
@@ -442,6 +444,7 @@ impl App {
     fn compositor(&mut self, event: compositor::Event) {
         match event {
             compositor::Event::State(state) => {
+                let left_windows = self.state.workspace_occupied;
                 self.state.workspace_occupied = state.active_occupied();
                 self.model.workspaces = state.workspaces.iter().map(|w| w.id).collect();
                 self.model.occupied = state
@@ -452,6 +455,17 @@ impl App {
                     .collect();
                 self.model.active_workspace = state.active_workspace.unwrap_or(1);
                 self.state.focused_monitor = state.focused_output;
+                if let Some(workspace) = state.active_workspace {
+                    let output = self.focused_output();
+                    let now = self.now();
+                    self.shatter.workspace_changed(
+                        &mut self.platform,
+                        output,
+                        workspace,
+                        left_windows,
+                        now,
+                    );
+                }
                 self.update_live_pause();
             }
             compositor::Event::Keyboard(keyboard) => {
@@ -1605,6 +1619,11 @@ impl App {
                 if self.wallpaper_configure(surface, width, height) {
                     return;
                 }
+                if self.shatter.owns(surface) {
+                    self.shatter
+                        .configure(&mut self.platform, width, height, now);
+                    return;
+                }
                 if self.overlay.owns(surface) {
                     self.overlay.configure(width, height);
                     self.draw_overlay(now);
@@ -1639,6 +1658,7 @@ impl App {
                 self.draw_bar(surface, resized);
             }
             Event::Closed(surface) => {
+                self.shatter.closed(surface);
                 self.wallpaper_closed(surface);
                 self.tooltips.closed(surface);
                 self.popups_closed(surface);
@@ -1655,6 +1675,10 @@ impl App {
             Event::Frame(surface) => {
                 let now = self.now();
                 if self.wallpaper_frame(surface) {
+                    return;
+                }
+                if self.shatter.owns(surface) {
+                    self.shatter.draw(&mut self.platform, now);
                     return;
                 }
                 if self.tooltips.owns(surface) {
@@ -1679,6 +1703,15 @@ impl App {
                 }
             }
             Event::CloseRequested(_) => {}
+            Event::Captured(id) => {
+                let now = self.now();
+                self.shatter.captured(&mut self.platform, id, now);
+            }
+            Event::CaptureFailed(id) => {
+                if self.shatter.failed(&mut self.platform, id) {
+                    log::warn!("screen capture failed");
+                }
+            }
             Event::Pointer(event) => self.pointer(event),
             Event::Key(event) => self.key(event),
             Event::KeyboardFocus(focus) => {

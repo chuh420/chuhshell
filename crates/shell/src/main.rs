@@ -27,6 +27,7 @@ mod powerctl;
 #[cfg(test)]
 mod preview;
 mod sessionctl;
+mod shatter;
 mod state;
 mod style;
 mod theme;
