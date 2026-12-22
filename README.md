@@ -65,6 +65,8 @@ palettes: redline, acid, netrunner, synth, amber.
 
 each style keeps its last palette, color mode, matugen scheme, wallpaper and cursor. switch away and back, and you get them as you left them.
 
+in Hyprland, `pixel` leaves afterimages of the cursor behind fast mouse movement, in three colors of the palette. they stay away from fullscreen windows. the "animation" switch in the themes panel turns them off. the style file carries `cursor_stretch = false` for `pixel`, so your config can switch off a cursor plugin such as hypr-dynamic-cursors while the trail is on.
+
 a style also sets window rounding, gaps, borders, shadows, blur and animations in Hyprland, and the font, cursor, padding and tabs in kitty. `ink` leaves your kitty settings and Hyprland animations alone. both need two lines in your configs, see [style files](#style-files).
 
 ## screenshots
