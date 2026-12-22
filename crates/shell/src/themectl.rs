@@ -152,11 +152,11 @@ fn reload(mode: Mode) {
 
 pub fn write_style_files(style: crate::style::Style, mode: Mode, hook: bool) {
     std::thread::spawn(move || {
-        if style.apps.terminal_font == Some(crate::decor::PIXEL_FAMILY)
+        if style.apps.terminal_font == Some(crate::decor::TERMINAL_FAMILY)
             && let Err(err) =
-                services::style_files::install_font("unscii-16.otf", crate::decor::PIXEL_FONT)
+                services::style_files::install_font("spleen-8x16.otf", crate::decor::TERMINAL_FONT)
         {
-            log::warn!("pixel font: {err}");
+            log::warn!("terminal font: {err}");
         }
         match services::style_files::write(&crate::style::app_files(&style)) {
             Ok(changed) => {

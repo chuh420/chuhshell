@@ -4,6 +4,8 @@ pub const FAMILY: &str = "chuhshell decor";
 pub const FONT: &[u8] = include_bytes!("../assets/decor.otf");
 pub const PIXEL_FAMILY: &str = "Departure Mono";
 pub const PIXEL_FONT: &[u8] = include_bytes!("../assets/pixel.otf");
+pub const TERMINAL_FAMILY: &str = "Spleen 8x16";
+pub const TERMINAL_FONT: &[u8] = include_bytes!("../assets/terminal.otf");
 
 pub const LAUNCH: &str = "起動";
 pub const CONTROL: &str = "操作";
@@ -162,6 +164,21 @@ mod tests {
             .filter(|c| face.glyph_index(*c).is_none())
             .collect();
         assert!(missing.is_empty(), "missing glyphs: {missing}");
+    }
+
+    #[test]
+    fn terminal_font_is_named_and_covers_cyrillic() {
+        let face = ttf_parser::Face::parse(TERMINAL_FONT, 0).expect("terminal font face");
+        assert!(
+            face.names()
+                .into_iter()
+                .filter(|name| name.name_id == ttf_parser::name_id::FAMILY)
+                .filter_map(|name| name.to_string())
+                .any(|name| name == TERMINAL_FAMILY)
+        );
+        for c in "Ab9ЖяЁ{}[]|~".chars() {
+            assert!(face.glyph_index(c).is_some(), "missing {c}");
+        }
     }
 
     #[test]

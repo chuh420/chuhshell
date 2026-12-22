@@ -71,6 +71,7 @@ pub struct AppStyle {
     pub shadow_color: u32,
     pub blur: bool,
     pub terminal_font: Option<&'static str>,
+    pub terminal_step: Option<f32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -154,6 +155,7 @@ pub const INK: Style = Style {
         shadow_color: 0x5514_1414,
         blur: true,
         terminal_font: None,
+        terminal_step: None,
     },
 };
 
@@ -221,6 +223,7 @@ pub const PLAIN: Style = Style {
         shadow_color: 0x5514_1414,
         blur: false,
         terminal_font: None,
+        terminal_step: None,
     },
 };
 
@@ -287,7 +290,8 @@ pub const PIXEL: Style = Style {
         shadow_sharp: true,
         shadow_color: 0xcc0d_0d0d,
         blur: false,
-        terminal_font: Some(crate::decor::PIXEL_FAMILY),
+        terminal_font: Some(crate::decor::TERMINAL_FAMILY),
+        terminal_step: Some(12.0),
     },
 };
 
@@ -362,12 +366,26 @@ pub fn hyprland_lua(apps: &AppStyle) -> String {
 }
 
 pub fn kitty_conf(apps: &AppStyle) -> String {
-    match apps.terminal_font {
+    let mut conf = match apps.terminal_font {
         Some(font) => format!(
             "font_family {font}\nbold_font {font}\nitalic_font {font}\nbold_italic_font {font}\n"
         ),
         None => String::new(),
+    };
+    if let Some(step) = apps.terminal_step {
+        conf.push_str(&format!("font_size {step}\n"));
+        for key in ["equal", "plus", "kp_add"] {
+            conf.push_str(&format!(
+                "map ctrl+shift+{key} change_font_size all +{step}\n"
+            ));
+        }
+        for key in ["minus", "kp_subtract"] {
+            conf.push_str(&format!(
+                "map ctrl+shift+{key} change_font_size all -{step}\n"
+            ));
+        }
     }
+    conf
 }
 
 pub fn app_files(style: &Style) -> Vec<(&'static str, String)> {
@@ -406,7 +424,12 @@ mod tests {
         assert!(lua.contains("blur = true,"));
         assert!(hyprland_lua(&PLAIN.apps).contains("rounding = 0,"));
         assert_eq!(kitty_conf(&INK.apps), "");
-        assert!(kitty_conf(&PIXEL.apps).starts_with("font_family unscii\n"));
+        assert!(kitty_conf(&PIXEL.apps).starts_with("font_family Spleen 8x16\n"));
+        assert!(kitty_conf(&PIXEL.apps).contains("font_size 12\n"));
+        assert!(
+            kitty_conf(&PIXEL.apps).contains("map ctrl+shift+equal change_font_size all +12\n")
+        );
+        assert!(!kitty_conf(&PLAIN.apps).contains("font_size"));
         assert_eq!(app_files(&PIXEL).len(), 2);
     }
 
