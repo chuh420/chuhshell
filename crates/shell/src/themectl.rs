@@ -1,7 +1,7 @@
 use std::io::Read;
 
 use config::Config;
-use services::theme::{self, Mode, Settings};
+use services::theme::{self, Mode, Profile, Settings};
 
 use crate::{
     app::{App, ServiceEvent},
@@ -12,7 +12,7 @@ pub struct ThemeCtl {
     pub mode: Mode,
     pub scheme: &'static str,
     pub palette: String,
-    pub palettes: Vec<(String, String)>,
+    pub profiles: Vec<(String, Profile)>,
     pub auto_preview: Option<Palette>,
     pub available: bool,
     running: bool,
@@ -25,7 +25,7 @@ impl ThemeCtl {
             mode: settings.mode,
             scheme: settings.scheme,
             palette,
-            palettes: settings.palettes,
+            profiles: settings.profiles,
             auto_preview: auto_palette(&config::current()),
             available: theme::available(),
             running: false,
@@ -39,7 +39,7 @@ impl ThemeCtl {
             scheme: self.scheme,
             palette: Some(self.palette.clone()),
             style: Some(crate::style::current().name.to_string()),
-            palettes: self.palettes.clone(),
+            profiles: self.profiles.clone(),
         };
         settings.remember(crate::style::current().name, &self.palette);
         settings
@@ -48,7 +48,7 @@ impl ThemeCtl {
     fn remember(&mut self) {
         let mut settings = self.settings();
         settings.remember(crate::style::current().name, &self.palette);
-        self.palettes = settings.palettes;
+        self.profiles = settings.profiles;
     }
 }
 
@@ -383,24 +383,49 @@ impl App {
                 crate::style::names().join(", ")
             ));
         };
-        if crate::style::current() == style {
+        let previous = crate::style::current();
+        if previous == style {
             return Ok(());
         }
-        self.theme.remember();
+        let (cursor, cursor_size, cursor_animation, cursor_colors) = self.cursor_snapshot();
+        let snapshot = Profile {
+            palette: Some(self.theme.palette.clone()),
+            mode: Some(self.theme.mode),
+            scheme: Some(self.theme.scheme),
+            wallpaper: Some(self.walls.data.current.clone()).filter(|path| !path.is_empty()),
+            cursor: Some(cursor.clone()),
+            cursor_size: Some(cursor_size),
+            cursor_animation: Some(cursor_animation),
+            cursor_colors: Some(cursor_colors),
+        };
+        let mut settings = self.theme.settings();
+        settings.store(previous.name, snapshot);
+        let target = settings.profile_of(style.name).cloned().unwrap_or_default();
+        self.theme.profiles = settings.profiles;
         crate::style::set_current(style);
-        let next = self
-            .theme
-            .palettes
-            .iter()
-            .find(|(owner, _)| owner == style.name)
-            .map(|(_, palette)| palette.clone())
+        let palette = target
+            .palette
+            .clone()
             .filter(|name| builtin(name).is_some() && crate::theme::owner(name) == style.name)
             .unwrap_or_else(|| style.palette.to_string());
-        let palette_changed = self.theme.palette != next;
-        self.theme.palette = next;
+        let mode = match target.mode {
+            Some(Mode::Auto) if !self.theme.available => Mode::Static,
+            Some(mode) => mode,
+            None => self.theme.mode,
+        };
+        let scheme = target.scheme.unwrap_or(self.theme.scheme);
+        let colors_changed =
+            self.theme.palette != palette || self.theme.mode != mode || self.theme.scheme != scheme;
+        self.theme.palette = palette;
+        self.theme.mode = mode;
+        self.theme.scheme = scheme;
         self.save_theme_settings();
         write_style_files(style, self.theme.mode, true);
-        if palette_changed {
+        let wallpaper = target
+            .wallpaper
+            .filter(|path| *path != self.walls.data.current)
+            .filter(|path| std::path::Path::new(path).exists());
+        if colors_changed {
             let name = self.theme.palette.clone();
             if let Err(err) = theme::link(self.theme.mode, &name) {
                 log::error!("theme link: {err}");
@@ -411,9 +436,30 @@ impl App {
                     write_static_files(&name, &palette, false);
                     reload(Mode::Static);
                 });
+            } else if wallpaper.is_none() {
+                self.theme_wallpaper_changed();
             }
             load_palette(self.theme.mode, &self.theme.palette);
-            self.cursor_palette_changed();
+        }
+        match target.cursor {
+            Some(name)
+                if name != cursor
+                    || target.cursor_size != Some(cursor_size)
+                    || target.cursor_animation != Some(cursor_animation)
+                    || target.cursor_colors != Some(cursor_colors) =>
+            {
+                self.restore_cursor(
+                    &name,
+                    target.cursor_size,
+                    target.cursor_colors,
+                    target.cursor_animation,
+                );
+            }
+            _ if colors_changed => self.cursor_palette_changed(),
+            _ => {}
+        }
+        if let Some(path) = wallpaper {
+            self.apply_wallpaper(&path, None);
         }
         self.restyle();
         Ok(())
@@ -450,7 +496,7 @@ mod tests {
             scheme: "vibrant",
             palette: None,
             style: None,
-            palettes: Vec::new(),
+            profiles: Vec::new(),
         };
         let mut config = Config::default();
         assert_eq!(settings_from_config(saved.clone(), &config, true), saved);

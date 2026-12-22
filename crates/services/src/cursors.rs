@@ -404,6 +404,30 @@ pub fn set_colors(
     apply(theme, &next, palette)
 }
 
+pub fn restore(
+    theme: &CursorTheme,
+    state: &State,
+    size: Option<u32>,
+    colors: Option<bool>,
+    animation: Option<bool>,
+    palette: Option<Recolor>,
+) -> Result<State, String> {
+    let mut next = state.clone();
+    if let Some(size) = size {
+        next.sizes.insert(theme.name.clone(), size);
+    }
+    if let Some(colors) = colors {
+        next.colors.insert(theme.name.clone(), colors);
+    }
+    let applied = apply(theme, &next, palette)?;
+    match animation {
+        Some(enabled) if enabled != applied.animation && crate::compositor::is_hyprland() => {
+            set_animation(&applied, enabled)
+        }
+        _ => Ok(applied),
+    }
+}
+
 fn remove_slots(keep: &str) {
     for slot in SLOTS.iter().filter(|slot| **slot != keep) {
         let path = folder().join(slot);

@@ -36,7 +36,10 @@ pub struct Cursors {
     pub state: State,
     scanning: bool,
     recolor_queued: bool,
+    restore_queued: Option<Restore>,
 }
+
+type Restore = (String, Option<u32>, Option<bool>, Option<bool>);
 
 fn rgb(color: ui::Color) -> [u8; 3] {
     let [r, g, b, _] = color.to_rgba8();
@@ -164,7 +167,11 @@ impl App {
     }
 
     fn current_cursor_theme(&self) -> CursorTheme {
-        let name = &self.cursors.state.theme;
+        self.cursor_theme_named(&self.cursors.state.theme.clone())
+    }
+
+    fn cursor_theme_named(&self, name: &str) -> CursorTheme {
+        let name = &name.to_string();
         self.cursors
             .data
             .items
@@ -286,6 +293,40 @@ impl App {
         self.cursor_job(move |state| cursors::apply(&theme, &state, palette));
     }
 
+    pub fn cursor_snapshot(&self) -> (String, u32, bool, bool) {
+        let state = &self.cursors.state;
+        (
+            state.theme.clone(),
+            state.size,
+            state.animation,
+            state.colors_wanted(),
+        )
+    }
+
+    pub fn restore_cursor(
+        &mut self,
+        name: &str,
+        size: Option<u32>,
+        colors: Option<bool>,
+        animation: Option<bool>,
+    ) {
+        let theme = self.cursor_theme_named(name);
+        if !std::path::Path::new(&theme.path).is_dir() {
+            log::warn!("cursor theme {name} is gone, keeping the current one");
+            self.cursor_palette_changed();
+            return;
+        }
+        if self.cursors.data.busy {
+            self.cursors.recolor_queued = false;
+            self.cursors.restore_queued = Some((name.to_string(), size, colors, animation));
+            return;
+        }
+        let palette = self.cursor_palette();
+        self.cursor_job(move |state| {
+            cursors::restore(&theme, &state, size, colors, animation, palette)
+        });
+    }
+
     pub fn toggle_cursor_animation(&mut self) {
         let enabled = !self.cursors.state.animation;
         self.cursor_job(move |state| cursors::set_animation(&state, enabled));
@@ -329,7 +370,10 @@ impl App {
         }
         self.sync_cursor_state();
         crate::memory::trim();
-        if std::mem::take(&mut self.cursors.recolor_queued) {
+        if let Some((name, size, colors, animation)) = self.cursors.restore_queued.take() {
+            self.cursors.recolor_queued = false;
+            self.restore_cursor(&name, size, colors, animation);
+        } else if std::mem::take(&mut self.cursors.recolor_queued) {
             self.recolor_cursor();
         }
         self.sync();

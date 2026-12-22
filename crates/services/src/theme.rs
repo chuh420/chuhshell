@@ -58,7 +58,74 @@ pub struct Settings {
     pub scheme: &'static str,
     pub palette: Option<String>,
     pub style: Option<String>,
-    pub palettes: Vec<(String, String)>,
+    pub profiles: Vec<(String, Profile)>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Profile {
+    pub palette: Option<String>,
+    pub mode: Option<Mode>,
+    pub scheme: Option<&'static str>,
+    pub wallpaper: Option<String>,
+    pub cursor: Option<String>,
+    pub cursor_size: Option<u32>,
+    pub cursor_animation: Option<bool>,
+    pub cursor_colors: Option<bool>,
+}
+
+impl Profile {
+    fn parse(value: &serde_json::Value) -> Profile {
+        let text = |key: &str| {
+            value
+                .get(key)
+                .and_then(serde_json::Value::as_str)
+                .filter(|text| !text.is_empty())
+                .map(str::to_string)
+        };
+        let flag = |key: &str| value.get(key).and_then(serde_json::Value::as_bool);
+        Profile {
+            palette: text("palette"),
+            mode: text("mode").as_deref().and_then(Mode::parse),
+            scheme: text("scheme").as_deref().and_then(parse_scheme),
+            wallpaper: text("wallpaper"),
+            cursor: text("cursor"),
+            cursor_size: value
+                .get("cursorSize")
+                .and_then(serde_json::Value::as_u64)
+                .and_then(|size| u32::try_from(size).ok()),
+            cursor_animation: flag("cursorAnimation"),
+            cursor_colors: flag("cursorColors"),
+        }
+    }
+
+    fn json(&self) -> serde_json::Value {
+        let mut map = serde_json::Map::new();
+        if let Some(palette) = &self.palette {
+            map.insert("palette".into(), palette.clone().into());
+        }
+        if let Some(mode) = self.mode {
+            map.insert("mode".into(), mode.name().into());
+        }
+        if let Some(scheme) = self.scheme {
+            map.insert("scheme".into(), scheme.into());
+        }
+        if let Some(wallpaper) = &self.wallpaper {
+            map.insert("wallpaper".into(), wallpaper.clone().into());
+        }
+        if let Some(cursor) = &self.cursor {
+            map.insert("cursor".into(), cursor.clone().into());
+        }
+        if let Some(size) = self.cursor_size {
+            map.insert("cursorSize".into(), size.into());
+        }
+        if let Some(animation) = self.cursor_animation {
+            map.insert("cursorAnimation".into(), animation.into());
+        }
+        if let Some(colors) = self.cursor_colors {
+            map.insert("cursorColors".into(), colors.into());
+        }
+        serde_json::Value::Object(map)
+    }
 }
 
 impl Default for Settings {
@@ -68,24 +135,41 @@ impl Default for Settings {
             scheme: DEFAULT_SCHEME,
             palette: None,
             style: None,
-            palettes: Vec::new(),
+            profiles: Vec::new(),
         }
     }
 }
 
 impl Settings {
-    pub fn palette_of(&self, style: &str) -> Option<&str> {
-        self.palettes
+    pub fn profile_of(&self, style: &str) -> Option<&Profile> {
+        self.profiles
             .iter()
             .find(|(owner, _)| owner == style)
-            .map(|(_, palette)| palette.as_str())
+            .map(|(_, profile)| profile)
+    }
+
+    fn profile_mut(&mut self, style: &str) -> &mut Profile {
+        let index = match self.profiles.iter().position(|(owner, _)| owner == style) {
+            Some(index) => index,
+            None => {
+                self.profiles.push((style.to_string(), Profile::default()));
+                self.profiles.len() - 1
+            }
+        };
+        &mut self.profiles[index].1
+    }
+
+    pub fn palette_of(&self, style: &str) -> Option<&str> {
+        self.profile_of(style)
+            .and_then(|profile| profile.palette.as_deref())
     }
 
     pub fn remember(&mut self, style: &str, palette: &str) {
-        match self.palettes.iter_mut().find(|(owner, _)| owner == style) {
-            Some(entry) => entry.1 = palette.to_string(),
-            None => self.palettes.push((style.to_string(), palette.to_string())),
-        }
+        self.profile_mut(style).palette = Some(palette.to_string());
+    }
+
+    pub fn store(&mut self, style: &str, profile: Profile) {
+        *self.profile_mut(style) = profile;
     }
 }
 
@@ -164,21 +248,37 @@ fn parse_settings(text: &str) -> Settings {
         style: field("style")
             .filter(|name| !name.is_empty())
             .map(str::to_string),
-        palettes: value
-            .get("palettes")
-            .and_then(serde_json::Value::as_object)
-            .map(|map| {
-                map.iter()
-                    .filter_map(|(style, palette)| {
-                        palette
-                            .as_str()
-                            .filter(|name| !name.is_empty())
-                            .map(|name| (style.clone(), name.to_string()))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default(),
+        profiles: parse_profiles(&value),
     }
+}
+
+fn parse_profiles(value: &serde_json::Value) -> Vec<(String, Profile)> {
+    let mut profiles: Vec<(String, Profile)> = value
+        .get("profiles")
+        .and_then(serde_json::Value::as_object)
+        .map(|map| {
+            map.iter()
+                .map(|(style, profile)| (style.clone(), Profile::parse(profile)))
+                .collect()
+        })
+        .unwrap_or_default();
+    if let Some(map) = value.get("palettes").and_then(serde_json::Value::as_object) {
+        for (style, palette) in map {
+            let Some(name) = palette.as_str().filter(|name| !name.is_empty()) else {
+                continue;
+            };
+            if !profiles.iter().any(|(owner, _)| owner == style) {
+                profiles.push((
+                    style.clone(),
+                    Profile {
+                        palette: Some(name.to_string()),
+                        ..Profile::default()
+                    },
+                ));
+            }
+        }
+    }
+    profiles
 }
 
 pub fn read_settings() -> Settings {
@@ -205,13 +305,13 @@ pub fn write_settings(settings: &Settings) -> io::Result<()> {
     if let Some(style) = &settings.style {
         value["style"] = serde_json::Value::String(style.clone());
     }
-    if !settings.palettes.is_empty() {
+    if !settings.profiles.is_empty() {
         let map: serde_json::Map<String, serde_json::Value> = settings
-            .palettes
+            .profiles
             .iter()
-            .map(|(style, palette)| (style.clone(), serde_json::Value::String(palette.clone())))
+            .map(|(style, profile)| (style.clone(), profile.json()))
             .collect();
-        value["palettes"] = serde_json::Value::Object(map);
+        value["profiles"] = serde_json::Value::Object(map);
     }
     let text = value.to_string() + "\n";
     write_atomic(&path, &text)
@@ -659,10 +759,22 @@ mod tests {
         let mut settings = Settings::default();
         settings.remember("plain", "paper");
         settings.remember("plain", "slate");
-        assert_eq!(
-            settings.palettes,
-            vec![("plain".to_string(), "slate".to_string())]
+        assert_eq!(settings.palette_of("plain"), Some("slate"));
+        assert_eq!(settings.profiles.len(), 1);
+        let full = parse_settings(
+            r#"{"profiles": {"ink": {"palette": "nord", "mode": "auto", "scheme": "vibrant", "wallpaper": "/w/a.png", "cursor": "Bibata", "cursorSize": 32, "cursorAnimation": false, "cursorColors": true}}, "palettes": {"ink": "gruvbox", "plain": "paper"}}"#,
         );
+        let ink = full.profile_of("ink").cloned().unwrap_or_default();
+        assert_eq!(ink.palette.as_deref(), Some("nord"));
+        assert_eq!(ink.mode, Some(Mode::Auto));
+        assert_eq!(ink.scheme, Some("vibrant"));
+        assert_eq!(ink.wallpaper.as_deref(), Some("/w/a.png"));
+        assert_eq!(ink.cursor.as_deref(), Some("Bibata"));
+        assert_eq!(ink.cursor_size, Some(32));
+        assert_eq!(ink.cursor_animation, Some(false));
+        assert_eq!(ink.cursor_colors, Some(true));
+        assert_eq!(full.palette_of("plain"), Some("paper"));
+        assert_eq!(Profile::parse(&ink.json()), ink);
     }
 
     #[test]
