@@ -117,17 +117,18 @@ const PLAIN_TERMINAL: &[&str] = &[
 const PLAIN_CURVES: &[(&str, [f32; 4])] = &[
     ("plainOut", [0.25, 1.0, 0.5, 1.0]),
     ("plainLinear", [0.0, 0.0, 1.0, 1.0]),
+    ("plainHold", [1.0, 0.0, 1.0, 0.0]),
 ];
 
 const PLAIN_MOTION: &[Anim] = &[
     anim("global", 3.0, "plainOut", ""),
     anim("windows", 2.6, "plainOut", ""),
-    anim("windowsIn", 2.4, "plainOut", "popin 96%"),
-    anim("windowsOut", 1.6, "plainLinear", "popin 96%"),
+    anim("windowsIn", 2.4, "plainOut", "gnomed"),
+    anim("windowsOut", 1.6, "plainLinear", "gnomed"),
     anim("windowsMove", 2.6, "plainOut", ""),
     anim("fade", 2.0, "plainLinear", ""),
-    anim("fadeIn", 2.0, "plainLinear", ""),
-    anim("fadeOut", 1.5, "plainLinear", ""),
+    anim("fadeIn", 0.4, "plainLinear", ""),
+    anim("fadeOut", 1.6, "plainHold", ""),
     anim("fadeSwitch", 1.5, "plainLinear", ""),
     anim("border", 2.0, "plainLinear", ""),
     anim("workspaces", 2.8, "plainOut", "slidefade 15%"),
@@ -607,6 +608,9 @@ mod tests {
         ));
         assert!(plain.contains(
             "{ leaf = \"workspaces\", enabled = true, speed = 2.8, bezier = \"plainOut\", style = \"slidefade 15%\" },"
+        ));
+        assert!(plain.contains(
+            "{ leaf = \"windowsIn\", enabled = true, speed = 2.4, bezier = \"plainOut\", style = \"gnomed\" },"
         ));
         let pixel = hyprland_lua(&PIXEL.apps);
         assert!(
